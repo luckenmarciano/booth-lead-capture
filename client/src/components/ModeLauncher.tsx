@@ -83,8 +83,8 @@ export const ModeLauncher: React.FC<ModeLauncherProps> = ({
     <div
       style={{
         minHeight: '100dvh',
-        backgroundColor: '#0f2f3d',
-        backgroundImage: 'radial-gradient(circle at 50% 0%, #1f5c4a 0%, #0f2f3d 75%)',
+        backgroundColor: 'var(--sa-navy)',
+        backgroundImage: 'radial-gradient(circle at 50% 0%, var(--sa-green-dark) 0%, var(--sa-navy) 75%)',
         color: '#ffffff',
         display: 'flex',
         flexDirection: 'column',
@@ -128,7 +128,7 @@ export const ModeLauncher: React.FC<ModeLauncherProps> = ({
               fontSize: '11px',
               fontWeight: 700,
               backgroundColor: lang === 'en' ? '#ffffff' : 'transparent',
-              color: lang === 'en' ? '#0f2f3d' : '#ffffff'
+              color: lang === 'en' ? 'var(--sa-navy)' : '#ffffff'
             }}
           >
             EN
@@ -144,7 +144,7 @@ export const ModeLauncher: React.FC<ModeLauncherProps> = ({
               fontSize: '11px',
               fontWeight: 700,
               backgroundColor: lang === 'id' ? '#ffffff' : 'transparent',
-              color: lang === 'id' ? '#0f2f3d' : '#ffffff'
+              color: lang === 'id' ? 'var(--sa-navy)' : '#ffffff'
             }}
           >
             ID
@@ -259,7 +259,7 @@ export const ModeLauncher: React.FC<ModeLauncherProps> = ({
                   width: '44px',
                   height: '44px',
                   borderRadius: '12px',
-                  backgroundColor: '#1f5c4a',
+                  backgroundColor: 'var(--sa-green-dark)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -307,7 +307,7 @@ export const ModeLauncher: React.FC<ModeLauncherProps> = ({
                   width: '44px',
                   height: '44px',
                   borderRadius: '12px',
-                  backgroundColor: '#2f7d5c',
+                  backgroundColor: 'var(--sa-green-emerald)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -355,7 +355,7 @@ export const ModeLauncher: React.FC<ModeLauncherProps> = ({
                   width: '44px',
                   height: '44px',
                   borderRadius: '12px',
-                  backgroundColor: '#0f2f3d',
+                  backgroundColor: 'var(--sa-navy)',
                   border: '1px solid rgba(255,255,255,0.2)',
                   display: 'flex',
                   alignItems: 'center',
@@ -510,7 +510,7 @@ export const ModeLauncher: React.FC<ModeLauncherProps> = ({
                     padding: '10px 16px',
                     borderRadius: '8px',
                     border: 'none',
-                    backgroundColor: '#1f5c4a',
+                    backgroundColor: 'var(--sa-green-dark)',
                     color: '#ffffff',
                     fontSize: '12.5px',
                     fontWeight: 700,

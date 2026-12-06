@@ -12,7 +12,8 @@ import { ModeLauncher } from './components/ModeLauncher';
 import { AppMode, BoothSettings, Lead, LeadStats, Language } from './types/lead';
 import { DEFAULT_SETTINGS } from './data/defaultData';
 import { offlineDB } from './services/db';
-import { fetchSettingsApi, fetchStats, getApiBaseUrl } from './services/api';
+import { fetchSettingsApi, fetchStats, getApiBaseUrl, fetchEventPublicSettingsApi } from './services/api';
+import { applyEventBranding } from './utils/eventBranding';
 import { useIdleTimer } from './hooks/useIdleTimer';
 import { useNetworkStatus } from './hooks/useNetworkStatus';
 import { useFullscreen } from './hooks/useFullscreen';
@@ -32,6 +33,11 @@ export const App: React.FC = () => {
   };
 
   const initial = getInitialMode();
+  // A QR code printed for a specific event opens that event's form, even after the active event changes.
+  const qrEventId =
+    initial.isDirectMobile && typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('event') || ''
+      : '';
   const [currentMode, setCurrentMode] = useState<AppMode>(initial.mode);
   const [lang, setLang] = useState<Language>('en');
   const [isSimOffline, setIsSimOffline] = useState(false);
@@ -60,6 +66,12 @@ export const App: React.FC = () => {
           setSettings((prev) => ({ ...prev, ...remoteSettings.data }));
           offlineDB.saveSettingsLocally(remoteSettings.data);
         }
+        if (qrEventId && qrEventId !== remoteSettings.data?.event_id) {
+          const eventSettings = await fetchEventPublicSettingsApi(qrEventId).catch(() => null);
+          if (eventSettings?.success && eventSettings.data) {
+            setSettings((prev) => ({ ...prev, ...eventSettings.data }));
+          }
+        }
         const remoteStats = await fetchStats();
         if (remoteStats.success) {
           setStats(remoteStats.data);
@@ -68,11 +80,16 @@ export const App: React.FC = () => {
     } catch (err) {
       console.warn('[App] Error loading initial settings:', err);
     }
-  }, []);
+  }, [qrEventId]);
 
   useEffect(() => {
     loadInitialData();
   }, [loadInitialData]);
+
+  // Event colors and page title follow whichever event is shown.
+  useEffect(() => {
+    applyEventBranding(settings);
+  }, [settings.theme_primary, settings.theme_accent, settings.company_name]);
 
   // Realtime Server-Sent Events (SSE) listener
   useEffect(() => {
@@ -93,8 +110,10 @@ export const App: React.FC = () => {
       es.addEventListener('settings_updated', (e: MessageEvent) => {
         try {
           const updatedSettings = JSON.parse(e.data);
-          setSettings((prev) => ({ ...prev, ...updatedSettings }));
           offlineDB.saveSettingsLocally(updatedSettings);
+          // A form opened from another event's QR keeps showing that event.
+          if (qrEventId && updatedSettings.event_id !== qrEventId) return;
+          setSettings((prev) => ({ ...prev, ...updatedSettings }));
         } catch {}
       });
     } catch (err) {
@@ -104,7 +123,7 @@ export const App: React.FC = () => {
     return () => {
       es?.close();
     };
-  }, []);
+  }, [qrEventId]);
 
   // Idle Timer for Video Screensaver (active in kiosk mode when no modals or forms open)
   const isIdleLooperEligible =

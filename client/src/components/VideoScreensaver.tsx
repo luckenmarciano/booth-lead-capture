@@ -3,6 +3,7 @@ import { BoothSettings, Language } from '../types/lead';
 import { DICT } from '../data/dictionary';
 import { offlineDB } from '../services/db';
 import { resolveServerVideoUrl } from '../services/api';
+import { EventLogos } from './EventLogos';
 
 interface VideoScreensaverProps {
   settings: BoothSettings;
@@ -191,10 +192,7 @@ export const VideoScreensaver: React.FC<VideoScreensaverProps> = ({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <img
-                src="/osct-logo.png"
-                alt="Oil Spill Combat Team"
-                style={{
+              <EventLogos settings={settings} imgStyle={{
                   width: '46px',
                   height: '46px',
                   objectFit: 'contain',
@@ -202,14 +200,13 @@ export const VideoScreensaver: React.FC<VideoScreensaverProps> = ({
                   background: '#ffffff',
                   borderRadius: '50%',
                   boxShadow: '0 4px 16px rgba(0,0,0,0.3)'
-                }}
-              />
+                }} />
               <div>
                 <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '19px', letterSpacing: '-0.02em', color: '#ffffff', lineHeight: 1.2 }}>
                   {settings.company_name}
                 </div>
                 <div style={{ fontSize: '11px', color: '#c9b896', letterSpacing: '1px', textTransform: 'uppercase' }}>
-                  {settings.kiosk_venue || 'Jakarta Convention Center'} • {settings.booth_id}
+                  {[settings.kiosk_venue, settings.booth_id].filter(Boolean).join(' • ')}
                 </div>
               </div>
             </div>

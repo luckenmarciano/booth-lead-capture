@@ -1,5 +1,5 @@
 import { Lead, BoothSettings } from '../types/lead';
-import { DEFAULT_SETTINGS, SAMPLE_INITIAL_LEADS } from '../data/defaultData';
+import { DEFAULT_SETTINGS } from '../data/defaultData';
 
 const DB_NAME = 'BoothLeadCaptureDB';
 const DB_VERSION = 2;
@@ -82,16 +82,13 @@ class OfflineDB {
         const store = tx.objectStore(STORE_LEADS);
         const request = store.getAll();
         request.onsuccess = () => {
-          let list: Lead[] = request.result || [];
-          if (list.length === 0 && !localStorage.getItem('leads_seeded')) {
-            // Seed initial sample leads for demo convenience — only ever once,
-            // so leads the user deletes don't come back.
-            list = SAMPLE_INITIAL_LEADS;
-            for (const sample of SAMPLE_INITIAL_LEADS) {
-              this.saveLeadLocally(sample);
-            }
+          // Older builds seeded demo leads (ids "lead_spill_*") on each device; drop them so
+          // they are never shown or synced to the server.
+          const all: Lead[] = request.result || [];
+          const list = all.filter((l) => !l.id.startsWith('lead_spill_'));
+          if (list.length !== all.length) {
+            all.filter((l) => l.id.startsWith('lead_spill_')).forEach((l) => this.deleteLocalLead(l.id));
           }
-          localStorage.setItem('leads_seeded', '1');
           list.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
           resolve(list);
         };
@@ -99,10 +96,7 @@ class OfflineDB {
       });
     } catch (err) {
       console.warn('[IndexedDB] Fallback localStorage getLeads:', err);
-      const list = this.getLocalStorageLeads();
-      if (list.length > 0 || localStorage.getItem('leads_seeded')) return list;
-      localStorage.setItem('leads_seeded', '1');
-      return SAMPLE_INITIAL_LEADS;
+      return this.getLocalStorageLeads();
     }
   }
 

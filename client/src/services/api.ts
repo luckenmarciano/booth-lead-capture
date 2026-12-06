@@ -1,4 +1,4 @@
-﻿import { Lead, BoothSettings, LeadStats } from '../types/lead';
+﻿import { Lead, BoothSettings, LeadStats, EventConfig } from '../types/lead';
 
 let customApiBaseUrl: string | null = null;
 
@@ -13,9 +13,10 @@ export function getApiBaseUrl(): string {
   return '/api';
 }
 
-export async function fetchLeads(filters?: { search?: string; interest?: string; source?: string }): Promise<{ success: boolean; data: Lead[] }> {
+export async function fetchLeads(filters?: { search?: string; interest?: string; source?: string; event_id?: string }): Promise<{ success: boolean; data: Lead[] }> {
   const base = getApiBaseUrl();
   const params = new URLSearchParams();
+  if (filters?.event_id) params.append('event_id', filters.event_id);
   if (filters?.search) params.append('search', filters.search);
   if (filters?.interest) params.append('interest', filters.interest);
   if (filters?.source) params.append('source', filters.source);
@@ -27,9 +28,10 @@ export async function fetchLeads(filters?: { search?: string; interest?: string;
   return res.json();
 }
 
-export async function fetchStats(): Promise<{ success: boolean; data: LeadStats }> {
+export async function fetchStats(eventId?: string): Promise<{ success: boolean; data: LeadStats }> {
   const base = getApiBaseUrl();
-  const res = await fetch(`${base}/leads/stats`, {
+  const query = eventId ? `?event_id=${encodeURIComponent(eventId)}` : '';
+  const res = await fetch(`${base}/leads/stats${query}`, {
     signal: AbortSignal.timeout(6000)
   });
   if (!res.ok) throw new Error(`HTTP error ${res.status}`);
@@ -138,6 +140,72 @@ export async function deleteServerVideoApi(providedPin?: string): Promise<{ succ
 export function resolveServerVideoUrl(relativePath?: string): string {
   if (!relativePath) return '';
   return `${getApiBaseUrl()}${relativePath}`;
+}
+
+/**
+ * Logo URLs are either uploaded files served by the API ("/booth-events/logos/..."),
+ * absolute URLs, or files bundled with the client (e.g. "/osct-logo.png").
+ */
+export function resolveLogoUrl(url: string): string {
+  if (url.startsWith('/booth-events/')) return `${getApiBaseUrl()}${url}`;
+  return url;
+}
+
+// ------------------------------------------------------------------ Events
+
+async function eventsRequest<T>(path: string, init: RequestInit = {}, timeoutMs = 8000): Promise<T> {
+  const base = getApiBaseUrl();
+  const res = await fetch(`${base}/booth-events${path}`, { signal: AbortSignal.timeout(timeoutMs), ...init });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || `HTTP error ${res.status}`) as Error & { status?: number; leadCount?: number };
+    err.status = res.status;
+    err.leadCount = data.lead_count;
+    throw err;
+  }
+  return data as T;
+}
+
+function jsonInit(method: string, body: Record<string, unknown>): RequestInit {
+  return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+}
+
+export async function fetchEventsApi(): Promise<{ success: boolean; data: EventConfig[]; active_event_id: string }> {
+  return eventsRequest('');
+}
+
+export async function fetchEventPublicSettingsApi(eventId: string): Promise<{ success: boolean; data: BoothSettings }> {
+  return eventsRequest(`/${encodeURIComponent(eventId)}/public`, {}, 5000);
+}
+
+export async function createEventApi(
+  fields: { name: string; duplicate_from?: string; activate?: boolean },
+  providedPin?: string
+): Promise<{ success: boolean; data: EventConfig }> {
+  return eventsRequest('', jsonInit('POST', { ...fields, provided_pin: providedPin }));
+}
+
+export async function updateEventApi(id: string, patch: Partial<EventConfig>, providedPin?: string): Promise<{ success: boolean; data: EventConfig }> {
+  return eventsRequest(`/${encodeURIComponent(id)}`, jsonInit('PUT', { ...patch, provided_pin: providedPin }));
+}
+
+export async function activateEventApi(id: string, providedPin?: string): Promise<{ success: boolean; data: BoothSettings }> {
+  return eventsRequest(`/${encodeURIComponent(id)}/activate`, jsonInit('POST', { provided_pin: providedPin }));
+}
+
+export async function deleteEventApi(id: string, force: boolean, providedPin?: string): Promise<{ success: boolean }> {
+  return eventsRequest(`/${encodeURIComponent(id)}`, jsonInit('DELETE', { force, provided_pin: providedPin }));
+}
+
+export async function uploadEventLogoApi(id: string, file: File, providedPin?: string): Promise<{ success: boolean; data: EventConfig }> {
+  const formData = new FormData();
+  formData.append('provided_pin', providedPin || '');
+  formData.append('logo', file);
+  return eventsRequest(`/${encodeURIComponent(id)}/logo`, { method: 'POST', body: formData }, 30000);
+}
+
+export async function deleteEventLogoApi(id: string, index: number, providedPin?: string): Promise<{ success: boolean; data: EventConfig }> {
+  return eventsRequest(`/${encodeURIComponent(id)}/logo/${index}`, jsonInit('DELETE', { provided_pin: providedPin }));
 }
 
 export async function verifyAdminPinApi(pin: string): Promise<boolean> {

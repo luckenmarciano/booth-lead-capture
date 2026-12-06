@@ -14,12 +14,28 @@ export interface Lead {
   signature_url?: string;
   source: 'kiosk_tablet' | 'mobile_qr' | 'manual_admin';
   booth_id: string;
+  event_id?: string;
   sync_status: 'synced' | 'pending' | 'failed';
   created_at: string;
   updated_at: string;
 }
 
+export interface EventTexts {
+  welcome_title?: string;
+  welcome_desc?: string;
+  form_title?: string;
+  thankyou_title?: string; // may contain {name}
+  thankyou_desc?: string;
+}
+
+export type EventTextKey = keyof EventTexts;
+
+/**
+ * Global settings merged with the active (or QR-selected) event.
+ * `company_name` is the event name.
+ */
 export interface BoothSettings {
+  event_id?: string;
   booth_id: string;
   company_name: string;
   tagline: string;
@@ -43,9 +59,37 @@ export interface BoothSettings {
   vcard_catalog_url: string;
   api_base_url?: string;
   admin_pin?: string;
+  logo_urls?: string[];
+  texts?: { id: EventTexts; en: EventTexts };
+  footer_text?: string;
+  powered_by_text?: string;
+  theme_primary?: string;
+  theme_accent?: string;
+}
+
+/** One event as stored on the server (GET /api/booth-events). */
+export interface EventConfig {
+  id: string;
+  name: string;
+  booth_id: string;
+  tagline: string;
+  kiosk_venue?: string;
+  date_range?: string;
+  default_interests: string[];
+  logo_urls: string[];
+  texts: { id: EventTexts; en: EventTexts };
+  footer_text?: string;
+  powered_by_text?: string;
+  theme_primary?: string;
+  theme_accent?: string;
+  created_at: string;
+  updated_at: string;
+  lead_count?: number;
+  is_active?: boolean;
 }
 
 export interface LeadStats {
+  event_id?: string;
   total: number;
   today: number;
   pendingCount?: number;

@@ -17,7 +17,7 @@ async function forwardToGoogleSheets(lead: Lead) {
       id: lead.id,
       fullName: lead.full_name,
       company: lead.company,
-      city: lead.city || 'Jakarta',
+      city: lead.city || '-',
       jobTitle: lead.job_title || '-',
       whatsapp: lead.whatsapp,
       email: lead.email || '-',
@@ -25,7 +25,8 @@ async function forwardToGoogleSheets(lead: Lead) {
       followUpPref: lead.follow_up_pref || '-',
       notes: lead.notes || '-',
       source: lead.source,
-      boothId: lead.booth_id || settings.booth_id
+      boothId: lead.booth_id || settings.booth_id,
+      eventName: db.getEvent(lead.event_id || '')?.name || settings.company_name
     };
 
     const res = await fetch(settings.gsheets_webhook_url, {
@@ -48,12 +49,13 @@ async function forwardToGoogleSheets(lead: Lead) {
 // GET /api/leads - List leads with filters
 leadsRouter.get('/', (req: Request, res: Response) => {
   try {
-    const { search, interest, source, date } = req.query;
+    const { search, interest, source, date, event_id } = req.query;
     const leads = db.getLeads({
       search: search as string,
       interest: interest as string,
       source: source as string,
-      date: date as string
+      date: date as string,
+      event_id: event_id as string
     });
     res.json({ success: true, count: leads.length, data: leads });
   } catch (err: any) {
@@ -64,7 +66,7 @@ leadsRouter.get('/', (req: Request, res: Response) => {
 // GET /api/leads/stats - Summary statistics
 leadsRouter.get('/stats', (req: Request, res: Response) => {
   try {
-    const stats = db.getStats();
+    const stats = db.getStats(req.query.event_id as string);
     res.json({ success: true, data: stats });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
@@ -87,7 +89,8 @@ leadsRouter.post('/', async (req: Request, res: Response) => {
       notes,
       signature_url,
       source,
-      booth_id
+      booth_id,
+      event_id
     } = req.body;
 
     if (!full_name || !email) {
@@ -104,7 +107,7 @@ leadsRouter.post('/', async (req: Request, res: Response) => {
       id: leadId,
       full_name: full_name.trim(),
       company: (company || '-').trim(),
-      city: (city || 'Jakarta').trim(),
+      city: (city || '').trim(),
       job_title: (job_title || '').trim(),
       whatsapp: (whatsapp || '').trim(),
       email: email.trim(),
@@ -114,6 +117,7 @@ leadsRouter.post('/', async (req: Request, res: Response) => {
       signature_url: signature_url || '',
       source: source || 'kiosk_tablet',
       booth_id: booth_id || settings.booth_id,
+      event_id,
       sync_status: 'synced'
     });
 
@@ -168,11 +172,17 @@ leadsRouter.post('/batch', async (req: Request, res: Response) => {
 leadsRouter.get('/export', (req: Request, res: Response) => {
   try {
     const format = (req.query.format as string) || 'csv';
-    const leads = db.getLeads();
+    const eventId = req.query.event_id as string | undefined;
+    const leads = db.getLeads({ event_id: eventId });
+    const eventNames = new Map(db.listEvents().map((e) => [e.id, e.name]));
+    const fileTag =
+      eventId === 'all'
+        ? 'semua_event'
+        : (eventNames.get(eventId || db.getActiveEventId()) || 'event').replace(/[^a-z0-9]+/gi, '_').toLowerCase();
 
     if (format === 'json') {
       res.setHeader('Content-Type', 'application/json');
-      res.setHeader('Content-Disposition', `attachment; filename=leads_booth_${Date.now()}.json`);
+      res.setHeader('Content-Disposition', `attachment; filename=leads_${fileTag}_${Date.now()}.json`);
       return res.send(JSON.stringify(leads, null, 2));
     }
 
@@ -189,7 +199,8 @@ leadsRouter.get('/export', (req: Request, res: Response) => {
       'Preferensi Follow-up',
       'Catatan',
       'Sumber',
-      'Booth ID'
+      'Booth ID',
+      'Event'
     ];
 
     const rows = leads.map((l) => [
@@ -204,13 +215,14 @@ leadsRouter.get('/export', (req: Request, res: Response) => {
       `"${(l.follow_up_pref || '').replace(/"/g, '""')}"`,
       `"${(l.notes || '').replace(/"/g, '""')}"`,
       `"${l.source}"`,
-      `"${l.booth_id}"`
+      `"${l.booth_id}"`,
+      `"${(eventNames.get(l.event_id || '') || '').replace(/"/g, '""')}"`
     ]);
 
     const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\r\n');
 
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename=leads_booth_${new Date().toISOString().slice(0, 10)}.csv`);
+    res.setHeader('Content-Disposition', `attachment; filename=leads_${fileTag}_${new Date().toISOString().slice(0, 10)}.csv`);
     return res.send(csvContent);
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });

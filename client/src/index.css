@@ -1,14 +1,14 @@
 @charset "UTF-8";
 
 /* ==========================================================================
-   SPILLASIA 2026 - LUXURY MINIMALIST EXHIBITION GUESTBOOK SYSTEM
+   BOOTH LEAD CAPTURE - MINIMALIST EXHIBITION GUESTBOOK SYSTEM
    ========================================================================== */
 
 :root {
   --font-display: 'Archivo', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
-  /* SpillAsia Luxury Palette */
+  /* Default palette (overridden per event by applyEventBranding) */
   --sa-navy: #0f2f3d;
   --sa-navy-dark: #0a1f29;
   --sa-pine: #123a30;

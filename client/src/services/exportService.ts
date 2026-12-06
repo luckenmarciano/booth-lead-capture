@@ -66,7 +66,9 @@ const downloadBlob = (content: BlobPart, mime: string, filename: string): void =
 export const exportToExcel = async (
   leads: Lead[],
   settings: BoothSettings,
-  lang: Language = 'id'
+  lang: Language = 'id',
+  /** When exporting several events, adds an "Event" column (event_id -> name). */
+  eventNames?: Record<string, string>
 ): Promise<ExportResult> => {
   if (!leads || leads.length === 0) {
     return { success: false, filename: '', message: 'Tidak ada data untuk diekspor' };
@@ -105,6 +107,8 @@ export const exportToExcel = async (
         'Registration Time'
       ];
 
+  if (eventNames) headers.push('Event');
+
   const rows = leads.map((lead, idx) => [
     idx + 1,
     lead.full_name || '',
@@ -117,7 +121,8 @@ export const exportToExcel = async (
     lead.notes || '',
     getSourceLabel(lead.source, lang),
     getSyncStatusLabel(lead.sync_status, lang),
-    formatDateTime(lead.created_at)
+    formatDateTime(lead.created_at),
+    ...(eventNames ? [eventNames[lead.event_id || ''] || ''] : [])
   ]);
 
   // Create workbook and worksheet
@@ -297,7 +302,8 @@ export const exportToPdf = async (
 export const exportToCsv = async (
   leads: Lead[],
   settings: BoothSettings,
-  lang: Language = 'id'
+  lang: Language = 'id',
+  eventNames?: Record<string, string>
 ): Promise<ExportResult> => {
   if (!leads || leads.length === 0) {
     return { success: false, filename: '', message: 'Tidak ada data untuk diekspor' };
@@ -334,6 +340,8 @@ export const exportToCsv = async (
         'Registration Time'
       ];
 
+  if (eventNames) headers.push('Event');
+
   const esc = (v: string) => `"${(v || '').replace(/"/g, '""')}"`;
 
   const rows = leads.map((l) => [
@@ -347,7 +355,8 @@ export const exportToCsv = async (
     l.notes || '',
     getSourceLabel(l.source, lang),
     getSyncStatusLabel(l.sync_status, lang),
-    formatDateTime(l.created_at)
+    formatDateTime(l.created_at),
+    ...(eventNames ? [eventNames[l.event_id || ''] || ''] : [])
   ]);
 
   const csvContent =
