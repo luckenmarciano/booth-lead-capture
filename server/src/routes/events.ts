@@ -5,6 +5,7 @@ import { db } from '../db.js';
 import { broadcastEvent } from '../index.js';
 import { logoUpload, deleteLogoByUrl, LOGOS_DIR, LOGO_URL_PREFIX } from '../lib/logoStorage.js';
 import { deleteVideoFile } from '../lib/videoStorage.js';
+import { withoutPin, publicSettings as toPublicSettings } from '../lib/settingsView.js';
 
 /**
  * Event management. Mounted at /api/booth-events (/api/events is the SSE stream).
@@ -36,13 +37,12 @@ function stripPin<T extends Record<string, any>>(body: T) {
 function publicSettings(eventId: string) {
   const event = db.getEvent(eventId);
   if (!event) return undefined;
-  const { admin_pin, gsheets_webhook_url, ...safe } = db.mergeSettings(event);
-  return { ...safe, admin_pin_configured: Boolean(admin_pin) };
+  return toPublicSettings(db.mergeSettings(event));
 }
 
 function broadcastActiveChanged() {
-  // Same payload as PUT /api/settings broadcasts, so connected clients stay consistent.
-  broadcastEvent('settings_updated', db.getSettings());
+  // Same payload as PUT /api/settings broadcasts (no PIN, no webhook URL), so connected clients stay consistent.
+  broadcastEvent('settings_updated', toPublicSettings(db.getSettings()));
   broadcastEvent('stats_updated', db.getStats());
   broadcastEvent('events_updated', { active_event_id: db.getActiveEventId() });
 }
@@ -102,7 +102,7 @@ eventsRouter.post('/:id/activate', requirePin, (req: Request, res: Response) => 
     return res.status(404).json({ success: false, error: 'Event tidak ditemukan' });
   }
   broadcastActiveChanged();
-  res.json({ success: true, message: 'Event aktif diganti', data: db.getSettings() });
+  res.json({ success: true, message: 'Event aktif diganti', data: withoutPin(db.getSettings()) });
 });
 
 // DELETE /api/booth-events/:id - delete an inactive event (and, with force, its leads)

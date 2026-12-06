@@ -19,6 +19,7 @@ import {
 import { BoothSettings, Language } from '../types/lead';
 import { EventManager, EventTextsEditor, LogoManager, ThemeColors } from './EventSettingsPanels';
 import { updateSettingsApi, uploadServerVideoApi, deleteServerVideoApi } from '../services/api';
+import { getAdminPin, setAdminPin } from '../services/adminSession';
 import { offlineDB } from '../services/db';
 import { useIsMobile } from '../hooks/useIsMobile';
 
@@ -39,10 +40,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   if (!isOpen) return null;
 
   const [activeTab, setActiveTab] = useState<'events' | 'general' | 'texts' | 'video' | 'interests' | 'cloud' | 'security'>('general');
-  const [formData, setFormData] = useState<BoothSettings>({ ...currentSettings });
+  // admin_pin in the form is the *new* PIN to set; empty keeps the current one.
+  const [formData, setFormData] = useState<BoothSettings>({ ...currentSettings, admin_pin: '' });
   const [newInterestInput, setNewInterestInput] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  // PIN verified in the Admin Dashboard this session; sent with every admin write.
+  const adminPin = getAdminPin() ?? undefined;
   const isMobile = useIsMobile();
 
   // Local video blob state
@@ -102,8 +107,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setServerUploadProgress('uploading');
     setServerUploadError('');
     try {
-      const pin = formData.admin_pin || currentSettings.admin_pin;
-      const result = await uploadServerVideoApi(file, pin);
+      const result = await uploadServerVideoApi(file, adminPin);
       setFormData(prev => ({
         ...prev,
         video_source: 'server',
@@ -120,8 +124,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const handleDeleteServerVideo = async () => {
     try {
-      const pin = formData.admin_pin || currentSettings.admin_pin;
-      await deleteServerVideoApi(pin);
+      await deleteServerVideoApi(adminPin);
     } catch (err) {
       console.error('[Settings] Failed to delete server video:', err);
     }
@@ -160,22 +163,29 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
+    setSaveError('');
     try {
       // Only keep the local blob key while local file mode is actually selected.
       // Server-video fields (video_server_*) are intentionally left as-is when
       // switching away from 'server' — the uploaded file stays on the server
       // disk until explicitly deleted via the "Hapus" button.
-      const dataToSave: BoothSettings = { ...formData };
+      const { admin_pin: newPinRaw, admin_pin_configured: _configured, ...dataToSave } = formData;
+      const newPin = newPinRaw?.trim() || undefined;
       if (dataToSave.video_source !== 'local') {
         dataToSave.video_local_blob_key = undefined;
       }
-      await offlineDB.saveSettingsLocally(dataToSave);
       try {
         // Server verifies the admin PIN before accepting settings changes.
-        await updateSettingsApi(dataToSave, dataToSave.admin_pin || currentSettings.admin_pin);
+        await updateSettingsApi({ ...dataToSave, admin_pin: newPin }, adminPin);
+        if (newPin) setAdminPin(newPin);
       } catch (remoteErr) {
+        if ((remoteErr as { status?: number }).status === 401) {
+          setSaveError('PIN Admin tidak valid. Buka Dashboard Admin dan masukkan PIN terlebih dahulu.');
+          return;
+        }
         console.warn('[Settings] Offline mode, saved locally only:', remoteErr);
       }
+      await offlineDB.saveSettingsLocally(dataToSave);
       onSaveSettings(dataToSave);
       setSaveSuccess(true);
       setTimeout(() => {
@@ -323,7 +333,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {/* TAB: EVENTS */}
               {activeTab === 'events' && (
                 <EventManager
-                  pin={formData.admin_pin || currentSettings.admin_pin}
+                  pin={adminPin}
                   onActiveChanged={(newSettings) => {
                     const merged = { ...formData, ...newSettings };
                     setFormData(merged);
@@ -408,7 +418,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <LogoManager
                     eventId={formData.event_id}
                     logos={formData.logo_urls || []}
-                    pin={formData.admin_pin || currentSettings.admin_pin}
+                    pin={adminPin}
                     onChange={(logos) => {
                       setFormData((prev) => ({ ...prev, logo_urls: logos }));
                       onSaveSettings({ ...formData, logo_urls: logos });
@@ -919,15 +929,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       type="password"
                       maxLength={8}
                       className="sa-input"
-                      placeholder="Default: 1234"
-                      value={formData.admin_pin || '1234'}
+                      placeholder="Kosongkan jika PIN tidak diubah"
+                      autoComplete="new-password"
+                      value={formData.admin_pin || ''}
                       onChange={(e) => setFormData({ ...formData, admin_pin: e.target.value })}
                     />
                     <div style={{ fontSize: '10.5px', color: '#8a8371', marginTop: '4px' }}>
-                      PIN ini digunakan untuk mengunci dan membuka tab Dashboard Admin.
+                      PIN ini digunakan untuk mengunci dan membuka tab Dashboard Admin. Isi untuk mengganti PIN (default: 1234).
                     </div>
                   </div>
                 </>
+              )}
+
+              {saveError && activeTab !== 'events' && (
+                <div style={{ fontSize: '12px', color: '#b42318', background: '#fef3f2', border: '1px solid #fecdca', borderRadius: '8px', padding: '10px 12px' }}>
+                  {saveError}
+                </div>
               )}
 
               {/* Submit Buttons (event management actions save immediately) */}

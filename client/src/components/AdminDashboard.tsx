@@ -24,6 +24,7 @@ import {
 import { Lead, LeadStats, BoothSettings, Language, EventConfig } from '../types/lead';
 import { offlineDB } from '../services/db';
 import { fetchLeads, fetchStats, deleteLeadApi, verifyAdminPinApi, fetchEventsApi } from '../services/api';
+import { getAdminPin, setAdminPin } from '../services/adminSession';
 import { exportToExcel as runExportToExcel, exportToPdf as runExportToPdf, exportToCsv as runExportToCsv } from '../services/exportService';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -65,22 +66,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Check initial authentication
   useEffect(() => {
-    const authSession = sessionStorage.getItem('admin_authenticated');
-    if (authSession === 'true' || !settings.admin_pin) {
+    // The server never sends the PIN; a tab that already unlocked keeps it in sessionStorage.
+    if (getAdminPin() !== null || settings.admin_pin_configured === false) {
       setIsAuthenticated(true);
       loadDashboardData();
     } else {
       setLoading(false);
     }
-  }, [settings.admin_pin]);
+  }, [settings.admin_pin_configured]);
 
   const handlePinSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setPinError('');
+    // Checks with the server, or the last PIN verified on this device when offline.
     const valid = await verifyAdminPinApi(pinInput);
-    if (valid || pinInput === (settings.admin_pin || '1234')) {
+    if (valid) {
       setIsAuthenticated(true);
-      sessionStorage.setItem('admin_authenticated', 'true');
+      setAdminPin(pinInput);
       loadDashboardData();
     } else {
       setPinError(lang === 'id' ? 'PIN Admin tidak valid (default: 1234)' : 'Invalid Admin PIN (default: 1234)');

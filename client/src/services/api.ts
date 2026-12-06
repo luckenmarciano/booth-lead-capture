@@ -97,7 +97,10 @@ export async function updateSettingsApi(settings: Partial<BoothSettings>, provid
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || `HTTP error ${res.status}`);
+    // status lets callers tell a rejected PIN (401) apart from being offline.
+    const err = new Error(data.error || `HTTP error ${res.status}`) as Error & { status?: number };
+    err.status = res.status;
+    throw err;
   }
   return res.json();
 }
@@ -219,7 +222,8 @@ export async function verifyAdminPinApi(pin: string): Promise<boolean> {
     });
     return res.ok;
   } catch {
-    // If backend is offline, check local saved PIN
+    // If backend is offline, check the PIN last verified online on this device
+    // (saved by setAdminPin), falling back to the factory default.
     const raw = localStorage.getItem('admin_pin') || '1234';
     return raw === pin;
   }

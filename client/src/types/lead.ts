@@ -58,7 +58,10 @@ export interface BoothSettings {
   vcard_website: string;
   vcard_catalog_url: string;
   api_base_url?: string;
+  /** Only ever sent *to* the server (to change the PIN); the server never returns it. */
   admin_pin?: string;
+  /** Set by the server: whether an admin PIN is configured. */
+  admin_pin_configured?: boolean;
   logo_urls?: string[];
   texts?: { id: EventTexts; en: EventTexts };
   footer_text?: string;

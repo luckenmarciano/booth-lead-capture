@@ -18,7 +18,6 @@ export const DEFAULT_SETTINGS: BoothSettings = {
   vcard_email: '',
   vcard_website: '',
   vcard_catalog_url: '',
-  admin_pin: '1234',
   api_base_url: '/api',
   logo_urls: [],
   texts: { id: {}, en: {} },
