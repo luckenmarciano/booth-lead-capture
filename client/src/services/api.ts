@@ -140,6 +140,39 @@ export async function deleteServerVideoApi(providedPin?: string): Promise<{ succ
   return res.json();
 }
 
+/**
+ * The public URL visitors open from the QR code.
+ *
+ * Inside the Android app the page origin is https://localhost, which is useless on a
+ * visitor's phone, so the configured server URL (set in the launcher) wins when it is
+ * absolute. The explicit "/" path keeps strict QR readers recognising it as a link.
+ */
+export function getVisitorFormUrl(eventId?: string): string {
+  const api = getApiBaseUrl();
+  const base = /^https?:\/\//i.test(api)
+    ? api.replace(/\/api\/?$/i, '')
+    : typeof window !== 'undefined'
+    ? window.location.origin
+    : '';
+  const params = new URLSearchParams({ mode: 'mobile' });
+  if (eventId) params.set('event', eventId);
+  return `${base.replace(/\/+$/, '')}/?${params.toString()}`;
+}
+
+/** QR foreground color: the event's primary color unless it is too light to scan reliably. */
+export function qrDarkColor(primary?: string): string {
+  const fallback = '#0f2f3d';
+  if (!primary || !/^#[0-9a-f]{6}$/i.test(primary)) return fallback;
+  const n = parseInt(primary.slice(1), 16);
+  const luminance = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+  return luminance > 0.45 ? fallback : primary;
+}
+
+/** True when the QR would point at this device rather than a server phones can reach. */
+export function isLocalOnlyUrl(url: string): boolean {
+  return !/^https?:\/\//i.test(url) || /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\//i.test(url);
+}
+
 export function resolveServerVideoUrl(relativePath?: string): string {
   if (!relativePath) return '';
   return `${getApiBaseUrl()}${relativePath}`;
