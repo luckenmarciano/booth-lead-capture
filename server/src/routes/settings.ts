@@ -4,6 +4,7 @@ import multer from 'multer';
 import { db } from '../db.js';
 import { broadcastEvent } from '../index.js';
 import { upload, deleteVideoFile, VIDEOS_DIR } from '../lib/videoStorage.js';
+import { withoutPin, publicSettings } from '../lib/settingsView.js';
 
 export const settingsRouter = Router();
 
@@ -13,10 +14,8 @@ settingsRouter.use('/uploads', express.static(VIDEOS_DIR));
 // GET /api/settings - Get current booth settings
 settingsRouter.get('/', (req: Request, res: Response) => {
   try {
-    const settings = db.getSettings();
-    // Do not leak admin pin in normal get
-    const safeSettings = { ...settings, admin_pin_configured: Boolean(settings.admin_pin) };
-    res.json({ success: true, data: safeSettings });
+    // Never expose the admin PIN; clients only learn whether one is set.
+    res.json({ success: true, data: withoutPin(db.getSettings()) });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -25,7 +24,7 @@ settingsRouter.get('/', (req: Request, res: Response) => {
 // PUT /api/settings - Update booth settings
 settingsRouter.put('/', (req: Request, res: Response) => {
   try {
-    const { admin_pin, ...newSettings } = req.body;
+    const { admin_pin, provided_pin: _provided, admin_pin_configured: _configured, ...newSettings } = req.body;
     const current = db.getSettings();
 
     // Verify PIN if current settings has one
@@ -38,12 +37,12 @@ settingsRouter.put('/', (req: Request, res: Response) => {
       ...(admin_pin ? { admin_pin } : {})
     });
 
-    broadcastEvent('settings_updated', updated);
+    broadcastEvent('settings_updated', publicSettings(updated));
 
     res.json({
       success: true,
       message: 'Pengaturan booth berhasil diperbarui',
-      data: updated
+      data: withoutPin(updated)
     });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
@@ -91,12 +90,12 @@ settingsRouter.post('/video', handleVideoUpload, (req: Request, res: Response) =
       video_server_size: req.file.size
     });
 
-    broadcastEvent('settings_updated', updated);
+    broadcastEvent('settings_updated', publicSettings(updated));
 
     res.json({
       success: true,
       message: 'Video berhasil diunggah ke server',
-      data: updated
+      data: withoutPin(updated)
     });
   } catch (err: any) {
     if (req.file) deleteVideoFile(req.file.filename);
@@ -122,9 +121,9 @@ settingsRouter.delete('/video', (req: Request, res: Response) => {
       video_server_size: undefined
     });
 
-    broadcastEvent('settings_updated', updated);
+    broadcastEvent('settings_updated', publicSettings(updated));
 
-    res.json({ success: true, message: 'Video server dihapus', data: updated });
+    res.json({ success: true, message: 'Video server dihapus', data: withoutPin(updated) });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
   }
