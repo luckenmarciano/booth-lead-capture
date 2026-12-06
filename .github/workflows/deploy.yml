@@ -1,8 +1,9 @@
 name: Deploy to VPS
 
 on:
-  push:
-    branches: [ main, master ]
+  # Auto-deploy saat push dimatikan: deploy dilakukan manual di VPS.
+  # Untuk mengaktifkan lagi, isi secret VPS_HOST, VPS_USERNAME, VPS_SSH_KEY
+  # lalu kembalikan pemicu push ke branch main.
   workflow_dispatch:
 
 jobs:
