@@ -14,6 +14,7 @@ import { BoothSettings, Language } from '../types/lead';
 import { DICT } from '../data/dictionary';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { EventLogos } from './EventLogos';
+import { getVisitorFormUrl, qrDarkColor } from '../services/api';
 
 interface QRStandeeGeneratorProps {
   settings: BoothSettings;
@@ -31,21 +32,20 @@ export const QRStandeeGenerator: React.FC<QRStandeeGeneratorProps> = ({
   const [targetUrl, setTargetUrl] = useState<string>('');
 
   useEffect(() => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : '';
-    const url = `${origin}?mode=mobile&event=${encodeURIComponent(settings.event_id || '')}&booth=${encodeURIComponent(settings.booth_id)}`;
+    const url = getVisitorFormUrl(settings.event_id);
     setTargetUrl(url);
 
     QRCode.toDataURL(url, {
       width: 480,
       margin: 1.5,
       color: {
-        dark: settings.theme_primary || '#0f2f3d',
+        dark: qrDarkColor(settings.theme_primary),
         light: '#ffffff'
       }
     })
       .then(setQrDataUrl)
       .catch(console.error);
-  }, [settings.booth_id, settings.event_id, settings.theme_primary]);
+  }, [settings.event_id, settings.theme_primary]);
 
   const handlePrint = () => {
     window.print();

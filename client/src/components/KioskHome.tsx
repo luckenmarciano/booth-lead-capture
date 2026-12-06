@@ -12,6 +12,7 @@ import { BoothSettings, LeadStats, Language } from '../types/lead';
 import { DICT } from '../data/dictionary';
 import { EventLogos } from './EventLogos';
 import { getEventText } from '../utils/eventBranding';
+import { getVisitorFormUrl, isLocalOnlyUrl, qrDarkColor } from '../services/api';
 
 interface KioskHomeProps {
   settings: BoothSettings;
@@ -37,22 +38,20 @@ export const KioskHome: React.FC<KioskHomeProps> = ({
   const t = DICT[lang];
 
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const visitorUrl = getVisitorFormUrl(settings.event_id);
 
   useEffect(() => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : '';
-    const targetUrl = `${origin}?mode=mobile&event=${encodeURIComponent(settings.event_id || '')}&booth=${encodeURIComponent(settings.booth_id)}`;
-
-    QRCode.toDataURL(targetUrl, {
+    QRCode.toDataURL(visitorUrl, {
       width: 280,
       margin: 1.5,
       color: {
-        dark: settings.theme_primary || '#0f2f3d',
+        dark: qrDarkColor(settings.theme_primary),
         light: '#ffffff'
       }
     })
       .then(setQrDataUrl)
       .catch(console.error);
-  }, [settings.booth_id, settings.event_id, settings.theme_primary]);
+  }, [visitorUrl, settings.theme_primary]);
 
   return (
     <div
@@ -491,6 +490,16 @@ export const KioskHome: React.FC<KioskHomeProps> = ({
               >
                 {t.qrHeaderSubtitle}
               </p>
+              <div style={{ fontSize: '11px', color: '#8a8371', marginTop: '6px', wordBreak: 'break-all' }}>
+                {visitorUrl.replace(/^https?:\/\//, '').replace(/\/\?.*$/, '')}
+              </div>
+              {isLocalOnlyUrl(visitorUrl) && (
+                <div style={{ fontSize: '11px', color: '#b91c1c', marginTop: '6px', lineHeight: 1.4 }}>
+                  {lang === 'id'
+                    ? 'QR ini mengarah ke perangkat kiosk, bukan server. Atur URL server VPS di menu Launcher.'
+                    : 'This QR points to the kiosk device, not the server. Set the VPS server URL in the Launcher.'}
+                </div>
+              )}
             </div>
           </div>
         </div>
