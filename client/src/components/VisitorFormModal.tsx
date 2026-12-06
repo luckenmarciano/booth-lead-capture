@@ -41,7 +41,7 @@ export const VisitorFormModal: React.FC<VisitorFormModalProps> = ({
   const [email, setEmail] = useState('');
   const [city, setCity] = useState('');
   const [selectedInterests, setSelectedInterests] = useState<string[]>([
-    settings.default_interests[0] || 'Oil Spill Combat Team'
+    settings.default_interests[0] || ''
   ]);
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -57,7 +57,7 @@ export const VisitorFormModal: React.FC<VisitorFormModalProps> = ({
     setSelectedInterests((prev) => {
       const stillValid = prev.filter((i) => settings.default_interests.includes(i));
       if (stillValid.length > 0) return stillValid;
-      return [settings.default_interests[0] || 'Oil Spill Combat Team'];
+      return [settings.default_interests[0] || ''];
     });
   }, [settings.default_interests]);
 
@@ -88,13 +88,14 @@ export const VisitorFormModal: React.FC<VisitorFormModalProps> = ({
         id: 'lead_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
         full_name: fullName.trim(),
         company: company.trim() || '-',
-        city: city.trim() || 'Jakarta',
+        city: city.trim(),
         whatsapp: whatsapp.trim(),
         email: email.trim(),
-        interests: selectedInterests.length > 0 ? selectedInterests : [settings.default_interests[0] || 'Oil Spill Combat Team'],
+        interests: selectedInterests.length > 0 ? selectedInterests : [settings.default_interests[0] || ''],
         notes: notes.trim() || undefined,
         source: 'kiosk_tablet' as const,
-        booth_id: settings.booth_id
+        booth_id: settings.booth_id,
+        event_id: settings.event_id
       };
 
       const result = await syncService.submitLead(leadPayload);
@@ -148,7 +149,7 @@ export const VisitorFormModal: React.FC<VisitorFormModalProps> = ({
         {/* Header */}
         <div
           style={{
-            background: 'linear-gradient(120deg, #0f2f3d 0%, #1f5c4a 100%)',
+            background: 'linear-gradient(120deg, var(--sa-navy) 0%, var(--sa-green-dark) 100%)',
             padding: '20px 24px',
             color: '#ffffff',
             display: 'flex',
@@ -223,8 +224,8 @@ export const VisitorFormModal: React.FC<VisitorFormModalProps> = ({
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             {/* Nama Lengkap */}
             <div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 600, color: '#0f2f3d', marginBottom: '6px' }}>
-                <User size={13} color="#2f7d5c" />
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 600, color: 'var(--sa-navy)', marginBottom: '6px' }}>
+                <User size={13} style={{ color: 'var(--sa-green-emerald)' }} />
                 <span>{t.labelName} *</span>
               </label>
               <input
@@ -239,8 +240,8 @@ export const VisitorFormModal: React.FC<VisitorFormModalProps> = ({
 
             {/* Asal Perusahaan */}
             <div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 600, color: '#0f2f3d', marginBottom: '6px' }}>
-                <Building size={13} color="#2f7d5c" />
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 600, color: 'var(--sa-navy)', marginBottom: '6px' }}>
+                <Building size={13} style={{ color: 'var(--sa-green-emerald)' }} />
                 <span>{t.labelCompany}</span>
               </label>
               <input
@@ -255,8 +256,8 @@ export const VisitorFormModal: React.FC<VisitorFormModalProps> = ({
             {/* Grid: WhatsApp & Email */}
             <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '12px' }}>
               <div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 600, color: '#0f2f3d', marginBottom: '6px' }}>
-                  <Phone size={13} color="#2f7d5c" />
+                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 600, color: 'var(--sa-navy)', marginBottom: '6px' }}>
+                  <Phone size={13} style={{ color: 'var(--sa-green-emerald)' }} />
                   <span>{t.labelContact}</span>
                 </label>
                 <input
@@ -269,8 +270,8 @@ export const VisitorFormModal: React.FC<VisitorFormModalProps> = ({
               </div>
 
               <div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 600, color: '#0f2f3d', marginBottom: '6px' }}>
-                  <Mail size={13} color="#2f7d5c" />
+                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 600, color: 'var(--sa-navy)', marginBottom: '6px' }}>
+                  <Mail size={13} style={{ color: 'var(--sa-green-emerald)' }} />
                   <span>{t.labelEmail} *</span>
                 </label>
                 <input
@@ -286,8 +287,8 @@ export const VisitorFormModal: React.FC<VisitorFormModalProps> = ({
 
             {/* Kota */}
             <div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 600, color: '#0f2f3d', marginBottom: '6px' }}>
-                <MapPin size={13} color="#2f7d5c" />
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 600, color: 'var(--sa-navy)', marginBottom: '6px' }}>
+                <MapPin size={13} style={{ color: 'var(--sa-green-emerald)' }} />
                 <span>{t.labelCity}</span>
               </label>
               <input
@@ -301,7 +302,7 @@ export const VisitorFormModal: React.FC<VisitorFormModalProps> = ({
 
             {/* Minat Produk */}
             <div>
-              <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: '#0f2f3d', marginBottom: '8px' }}>
+              <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: 'var(--sa-navy)', marginBottom: '8px' }}>
                 {t.labelInterest}
               </label>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -326,7 +327,7 @@ export const VisitorFormModal: React.FC<VisitorFormModalProps> = ({
 
             {/* Catatan */}
             <div>
-              <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: '#0f2f3d', marginBottom: '6px' }}>
+              <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: 'var(--sa-navy)', marginBottom: '6px' }}>
                 {t.labelNotes}
               </label>
               <textarea

@@ -16,7 +16,8 @@ import {
   AlertCircle,
   Server
 } from 'lucide-react';
-import { BoothSettings } from '../types/lead';
+import { BoothSettings, Language } from '../types/lead';
+import { EventManager, EventTextsEditor, LogoManager, ThemeColors } from './EventSettingsPanels';
 import { updateSettingsApi, uploadServerVideoApi, deleteServerVideoApi } from '../services/api';
 import { offlineDB } from '../services/db';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -25,6 +26,7 @@ interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   settings: BoothSettings;
+  lang?: Language;
   onSaveSettings: (newSettings: BoothSettings) => void;
 }
 
@@ -36,7 +38,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   if (!isOpen) return null;
 
-  const [activeTab, setActiveTab] = useState<'general' | 'video' | 'interests' | 'cloud' | 'security'>('general');
+  const [activeTab, setActiveTab] = useState<'events' | 'general' | 'texts' | 'video' | 'interests' | 'cloud' | 'security'>('general');
   const [formData, setFormData] = useState<BoothSettings>({ ...currentSettings });
   const [newInterestInput, setNewInterestInput] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -191,7 +193,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     padding: '10px 14px',
     borderRadius: '8px',
     border: 'none',
-    backgroundColor: activeTab === tab ? '#0f2f3d' : 'transparent',
+    backgroundColor: activeTab === tab ? 'var(--sa-navy)' : 'transparent',
     color: activeTab === tab ? '#ffffff' : '#6b6455',
     fontSize: '12.5px',
     fontWeight: 600,
@@ -235,7 +237,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         {/* Header */}
         <div
           style={{
-            background: 'linear-gradient(120deg, #0f2f3d 0%, #1f5c4a 100%)',
+            background: 'linear-gradient(120deg, var(--sa-navy) 0%, var(--sa-green-dark) 100%)',
             padding: '20px 24px',
             color: '#ffffff',
             display: 'flex',
@@ -249,6 +251,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
             <div style={{ fontFamily: 'var(--font-display)', fontSize: '20px', fontWeight: 600 }}>
               Pengaturan Sistem & Integrasi
+            </div>
+            <div style={{ fontSize: '11.5px', opacity: 0.85, marginTop: '2px' }}>
+              Event aktif: <strong>{formData.company_name}</strong>
             </div>
           </div>
 
@@ -289,8 +294,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               flexShrink: 0
             }}
           >
+            <button type="button" style={tabBtnStyle('events')} onClick={() => setActiveTab('events')}>
+              🎪 Kelola Event
+            </button>
             <button type="button" style={tabBtnStyle('general')} onClick={() => setActiveTab('general')}>
-              🏢 Info Booth & Venue
+              🏢 Info Event & Tampilan
+            </button>
+            <button type="button" style={tabBtnStyle('texts')} onClick={() => setActiveTab('texts')}>
+              ✍️ Teks & Footer
             </button>
             <button type="button" style={tabBtnStyle('video')} onClick={() => setActiveTab('video')}>
               🎬 Video Screensaver
@@ -309,11 +320,29 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* Right Form Fields */}
           <div style={{ flex: 1, padding: '24px', overflowY: 'auto' }}>
             <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {/* TAB: EVENTS */}
+              {activeTab === 'events' && (
+                <EventManager
+                  pin={formData.admin_pin || currentSettings.admin_pin}
+                  onActiveChanged={(newSettings) => {
+                    const merged = { ...formData, ...newSettings };
+                    setFormData(merged);
+                    onSaveSettings(merged);
+                    offlineDB.saveSettingsLocally(merged);
+                  }}
+                />
+              )}
+
+              {/* TAB: TEXTS */}
+              {activeTab === 'texts' && (
+                <EventTextsEditor settings={formData} onChange={(patch) => setFormData((prev) => ({ ...prev, ...patch }))} />
+              )}
+
               {/* TAB 1: GENERAL */}
               {activeTab === 'general' && (
                 <>
                   <div>
-                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: '#0f2f3d', marginBottom: '6px' }}>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: 'var(--sa-navy)', marginBottom: '6px' }}>
                       Nomor / Kode Booth
                     </label>
                     <input
@@ -326,8 +355,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: '#0f2f3d', marginBottom: '6px' }}>
-                      Nama Event / Perusahaan
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: 'var(--sa-navy)', marginBottom: '6px' }}>
+                      Nama Event
                     </label>
                     <input
                       type="text"
@@ -339,20 +368,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: '#0f2f3d', marginBottom: '6px' }}>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: 'var(--sa-navy)', marginBottom: '6px' }}>
                       Lokasi Venue Pameran
                     </label>
                     <input
                       type="text"
                       className="sa-input"
-                      placeholder="cth. Jakarta Convention Center"
+                      placeholder="cth. Hall A, Convention Center"
                       value={formData.kiosk_venue || ''}
                       onChange={(e) => setFormData({ ...formData, kiosk_venue: e.target.value })}
                     />
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: '#0f2f3d', marginBottom: '6px' }}>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: 'var(--sa-navy)', marginBottom: '6px' }}>
                       Tanggal Pameran
                     </label>
                     <input
@@ -365,7 +394,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: '#0f2f3d', marginBottom: '6px' }}>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: 'var(--sa-navy)', marginBottom: '6px' }}>
                       Tagline / Slogan Perusahaan
                     </label>
                     <input
@@ -375,6 +404,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       onChange={(e) => setFormData({ ...formData, tagline: e.target.value })}
                     />
                   </div>
+
+                  <LogoManager
+                    eventId={formData.event_id}
+                    logos={formData.logo_urls || []}
+                    pin={formData.admin_pin || currentSettings.admin_pin}
+                    onChange={(logos) => {
+                      setFormData((prev) => ({ ...prev, logo_urls: logos }));
+                      onSaveSettings({ ...formData, logo_urls: logos });
+                    }}
+                  />
+
+                  <ThemeColors
+                    primary={formData.theme_primary}
+                    accent={formData.theme_accent}
+                    onChange={(patch) => setFormData((prev) => ({ ...prev, ...patch }))}
+                  />
                 </>
               )}
 
@@ -382,7 +427,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {activeTab === 'video' && (
                 <>
                   <div>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 600, color: '#0f2f3d', cursor: 'pointer' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 600, color: 'var(--sa-navy)', cursor: 'pointer' }}>
                       <input
                         type="checkbox"
                         checked={formData.video_enabled}
@@ -393,7 +438,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
 
                   <div>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 600, color: '#0f2f3d', cursor: 'pointer' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 600, color: 'var(--sa-navy)', cursor: 'pointer' }}>
                       <input
                         type="checkbox"
                         checked={Boolean(formData.video_sound_enabled)}
@@ -408,7 +453,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                   {/* Source Toggle */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#0f2f3d', marginBottom: '2px' }}>Sumber Video</div>
+                    <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--sa-navy)', marginBottom: '2px' }}>Sumber Video</div>
                     <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                       {/* URL Option */}
                       <label
@@ -419,7 +464,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           gap: '8px',
                           padding: '12px 14px',
                           borderRadius: '10px',
-                          border: `2px solid ${(formData.video_source ?? 'url') === 'url' ? '#1f5c4a' : '#e6e0cd'}`,
+                          border: `2px solid ${(formData.video_source ?? 'url') === 'url' ? 'var(--sa-green-dark)' : '#e6e0cd'}`,
                           backgroundColor: (formData.video_source ?? 'url') === 'url' ? '#f0f8f4' : '#ffffff',
                           cursor: 'pointer',
                           transition: 'all 0.15s'
@@ -431,11 +476,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           value="url"
                           checked={(formData.video_source ?? 'url') === 'url'}
                           onChange={() => setFormData(prev => ({ ...prev, video_source: 'url' }))}
-                          style={{ accentColor: '#1f5c4a' }}
+                          style={{ accentColor: 'var(--sa-green-dark)' }}
                         />
-                        <Globe size={16} color="#1f5c4a" />
+                        <Globe size={16} style={{ color: 'var(--sa-green-dark)' }} />
                         <div>
-                          <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#0f2f3d' }}>URL Online</div>
+                          <div style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--sa-navy)' }}>URL Online</div>
                           <div style={{ fontSize: '10.5px', color: '#8a8371' }}>YouTube / Link MP4</div>
                         </div>
                       </label>
@@ -449,7 +494,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           gap: '8px',
                           padding: '12px 14px',
                           borderRadius: '10px',
-                          border: `2px solid ${formData.video_source === 'local' ? '#1f5c4a' : '#e6e0cd'}`,
+                          border: `2px solid ${formData.video_source === 'local' ? 'var(--sa-green-dark)' : '#e6e0cd'}`,
                           backgroundColor: formData.video_source === 'local' ? '#f0f8f4' : '#ffffff',
                           cursor: 'pointer',
                           transition: 'all 0.15s'
@@ -461,11 +506,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           value="local"
                           checked={formData.video_source === 'local'}
                           onChange={() => setFormData(prev => ({ ...prev, video_source: 'local' }))}
-                          style={{ accentColor: '#1f5c4a' }}
+                          style={{ accentColor: 'var(--sa-green-dark)' }}
                         />
-                        <Film size={16} color="#1f5c4a" />
+                        <Film size={16} style={{ color: 'var(--sa-green-dark)' }} />
                         <div>
-                          <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#0f2f3d' }}>File Lokal Perangkat</div>
+                          <div style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--sa-navy)' }}>File Lokal Perangkat</div>
                           <div style={{ fontSize: '10.5px', color: '#8a8371' }}>MP4 / MKV dari tablet</div>
                         </div>
                       </label>
@@ -479,7 +524,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           gap: '8px',
                           padding: '12px 14px',
                           borderRadius: '10px',
-                          border: `2px solid ${formData.video_source === 'server' ? '#1f5c4a' : '#e6e0cd'}`,
+                          border: `2px solid ${formData.video_source === 'server' ? 'var(--sa-green-dark)' : '#e6e0cd'}`,
                           backgroundColor: formData.video_source === 'server' ? '#f0f8f4' : '#ffffff',
                           cursor: 'pointer',
                           transition: 'all 0.15s'
@@ -491,11 +536,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           value="server"
                           checked={formData.video_source === 'server'}
                           onChange={() => setFormData(prev => ({ ...prev, video_source: 'server' }))}
-                          style={{ accentColor: '#1f5c4a' }}
+                          style={{ accentColor: 'var(--sa-green-dark)' }}
                         />
-                        <Server size={16} color="#1f5c4a" />
+                        <Server size={16} style={{ color: 'var(--sa-green-dark)' }} />
                         <div>
-                          <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#0f2f3d' }}>Simpan di Server</div>
+                          <div style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--sa-navy)' }}>Simpan di Server</div>
                           <div style={{ fontSize: '10.5px', color: '#8a8371' }}>Terpusat, otomatis ke semua tablet</div>
                         </div>
                       </label>
@@ -505,7 +550,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   {/* URL Input — shown when source = url */}
                   {(formData.video_source ?? 'url') === 'url' && (
                     <div>
-                      <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: '#0f2f3d', marginBottom: '6px' }}>
+                      <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: 'var(--sa-navy)', marginBottom: '6px' }}>
                         URL Video Company Profile (YouTube / MP4 / WebM)
                       </label>
                       <input
@@ -533,16 +578,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             justifyContent: 'space-between',
                             padding: '12px 14px',
                             backgroundColor: '#f0f8f4',
-                            border: '1.5px solid #1f5c4a',
+                            border: '1.5px solid var(--sa-green-dark)',
                             borderRadius: '10px',
                             gap: '10px',
                             flexWrap: 'wrap'
                           }}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <Film size={20} color="#1f5c4a" />
+                            <Film size={20} style={{ color: 'var(--sa-green-dark)' }} />
                             <div>
-                              <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#0f2f3d' }}>{storedBlobInfo.name}</div>
+                              <div style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--sa-navy)' }}>{storedBlobInfo.name}</div>
                               <div style={{ fontSize: '11px', color: '#4a7c5c' }}>
                                 {formatBytes(storedBlobInfo.size)} · Tersimpan di perangkat ini
                               </div>
@@ -589,9 +634,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           gap: '8px',
                           padding: '14px',
                           borderRadius: '10px',
-                          border: '2px dashed #1f5c4a',
+                          border: '2px dashed var(--sa-green-dark)',
                           backgroundColor: '#f8fdf9',
-                          color: '#1f5c4a',
+                          color: 'var(--sa-green-dark)',
                           fontSize: '13px',
                           fontWeight: 700,
                           cursor: 'pointer',
@@ -605,10 +650,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                       {/* Save Progress */}
                       {blobSaveProgress === 'saving' && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#1f5c4a', fontWeight: 600 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'var(--sa-green-dark)', fontWeight: 600 }}>
                           <div style={{
                             width: '16px', height: '16px', borderRadius: '50%',
-                            border: '2px solid #1f5c4a', borderTopColor: 'transparent',
+                            border: '2px solid var(--sa-green-dark)', borderTopColor: 'transparent',
                             animation: 'sa-spin 0.7s linear infinite', flexShrink: 0
                           }} />
                           Menyimpan video ke perangkat... ({localVideoName && formatBytes(localVideoSize)})
@@ -643,16 +688,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             justifyContent: 'space-between',
                             padding: '12px 14px',
                             backgroundColor: '#f0f8f4',
-                            border: '1.5px solid #1f5c4a',
+                            border: '1.5px solid var(--sa-green-dark)',
                             borderRadius: '10px',
                             gap: '10px',
                             flexWrap: 'wrap'
                           }}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <Server size={20} color="#1f5c4a" />
+                            <Server size={20} style={{ color: 'var(--sa-green-dark)' }} />
                             <div>
-                              <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#0f2f3d' }}>{formData.video_server_original_name}</div>
+                              <div style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--sa-navy)' }}>{formData.video_server_original_name}</div>
                               <div style={{ fontSize: '11px', color: '#4a7c5c' }}>
                                 {formData.video_server_size ? formatBytes(formData.video_server_size) : ''} · Tersimpan di server, otomatis ke semua tablet
                               </div>
@@ -700,9 +745,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           gap: '8px',
                           padding: '14px',
                           borderRadius: '10px',
-                          border: '2px dashed #1f5c4a',
+                          border: '2px dashed var(--sa-green-dark)',
                           backgroundColor: '#f8fdf9',
-                          color: '#1f5c4a',
+                          color: 'var(--sa-green-dark)',
                           fontSize: '13px',
                           fontWeight: 700,
                           cursor: serverUploadProgress === 'uploading' ? 'not-allowed' : 'pointer',
@@ -717,10 +762,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                       {/* Upload Progress */}
                       {serverUploadProgress === 'uploading' && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#1f5c4a', fontWeight: 600 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'var(--sa-green-dark)', fontWeight: 600 }}>
                           <div style={{
                             width: '16px', height: '16px', borderRadius: '50%',
-                            border: '2px solid #1f5c4a', borderTopColor: 'transparent',
+                            border: '2px solid var(--sa-green-dark)', borderTopColor: 'transparent',
                             animation: 'sa-spin 0.7s linear infinite', flexShrink: 0
                           }} />
                           Mengunggah video ke server... (bisa beberapa menit tergantung koneksi)
@@ -744,7 +789,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   )}
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: '#0f2f3d', marginBottom: '6px' }}>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: 'var(--sa-navy)', marginBottom: '6px' }}>
                       Waktu Inactivity / Idle Timeout (Detik)
                     </label>
                     <input
@@ -810,7 +855,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           fontSize: '12.5px'
                         }}
                       >
-                        <span style={{ fontWeight: 600, color: '#0f2f3d' }}>{interest}</span>
+                        <span style={{ fontWeight: 600, color: 'var(--sa-navy)' }}>{interest}</span>
                         <button
                           type="button"
                           onClick={() => handleRemoveInterest(idx)}
@@ -834,7 +879,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {activeTab === 'cloud' && (
                 <>
                   <div>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 600, color: '#0f2f3d', cursor: 'pointer' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 600, color: 'var(--sa-navy)', cursor: 'pointer' }}>
                       <input
                         type="checkbox"
                         checked={formData.gsheets_sync_enabled}
@@ -845,7 +890,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: '#0f2f3d', marginBottom: '6px' }}>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: 'var(--sa-navy)', marginBottom: '6px' }}>
                       URL Webhook Google Apps Script
                     </label>
                     <input
@@ -867,7 +912,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {activeTab === 'security' && (
                 <>
                   <div>
-                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: '#0f2f3d', marginBottom: '6px' }}>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 600, color: 'var(--sa-navy)', marginBottom: '6px' }}>
                       PIN Akses Dashboard Admin
                     </label>
                     <input
@@ -885,8 +930,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </>
               )}
 
-              {/* Submit Buttons */}
-              <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
+              {/* Submit Buttons (event management actions save immediately) */}
+              <div style={{ marginTop: '16px', display: activeTab === 'events' ? 'none' : 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   onClick={onClose}

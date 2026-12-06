@@ -5,6 +5,7 @@ import fs from 'fs';
 import { leadsRouter } from './routes/leads.js';
 import { settingsRouter } from './routes/settings.js';
 import { integrationsRouter } from './routes/integrations.js';
+import { eventsRouter } from './routes/events.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -77,6 +78,7 @@ app.get('/api/health', (_req: Request, res: Response) => {
 app.use('/api/leads', leadsRouter);
 app.use('/api/settings', settingsRouter);
 app.use('/api/integrations', integrationsRouter);
+app.use('/api/booth-events', eventsRouter);
 
 // Serve static frontend in production if client/dist exists
 const clientDistPath = path.join(process.cwd(), '../client/dist');

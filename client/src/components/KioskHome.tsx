@@ -10,6 +10,8 @@ import {
 import QRCode from 'qrcode';
 import { BoothSettings, LeadStats, Language } from '../types/lead';
 import { DICT } from '../data/dictionary';
+import { EventLogos } from './EventLogos';
+import { getEventText } from '../utils/eventBranding';
 
 interface KioskHomeProps {
   settings: BoothSettings;
@@ -38,19 +40,19 @@ export const KioskHome: React.FC<KioskHomeProps> = ({
 
   useEffect(() => {
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
-    const targetUrl = `${origin}?mode=mobile&booth=${encodeURIComponent(settings.booth_id)}`;
+    const targetUrl = `${origin}?mode=mobile&event=${encodeURIComponent(settings.event_id || '')}&booth=${encodeURIComponent(settings.booth_id)}`;
 
     QRCode.toDataURL(targetUrl, {
       width: 280,
       margin: 1.5,
       color: {
-        dark: '#0f2f3d',
+        dark: settings.theme_primary || '#0f2f3d',
         light: '#ffffff'
       }
     })
       .then(setQrDataUrl)
       .catch(console.error);
-  }, [settings.booth_id]);
+  }, [settings.booth_id, settings.event_id, settings.theme_primary]);
 
   return (
     <div
@@ -85,11 +87,11 @@ export const KioskHome: React.FC<KioskHomeProps> = ({
                 fontFamily: 'var(--font-display)',
                 fontWeight: 700,
                 fontSize: '18px',
-                color: '#0f2f3d',
+                color: 'var(--sa-navy)',
                 lineHeight: 1.2
               }}
             >
-              {settings.company_name || 'SpillAsia 2026'}
+              {settings.company_name}
             </div>
             <div
               style={{
@@ -100,7 +102,7 @@ export const KioskHome: React.FC<KioskHomeProps> = ({
                 fontWeight: 600
               }}
             >
-              {settings.kiosk_venue || 'Jakarta Convention Center'} • {settings.booth_id || 'BOOTH-A12'}
+              {[settings.kiosk_venue, settings.booth_id].filter(Boolean).join(' • ')}
             </div>
           </div>
         </div>
@@ -128,7 +130,7 @@ export const KioskHome: React.FC<KioskHomeProps> = ({
                 cursor: 'pointer',
                 fontSize: '11px',
                 fontWeight: 700,
-                backgroundColor: lang === 'id' ? '#0f2f3d' : 'transparent',
+                backgroundColor: lang === 'id' ? 'var(--sa-navy)' : 'transparent',
                 color: lang === 'id' ? '#ffffff' : '#6b6455',
                 transition: 'all 0.15s ease'
               }}
@@ -146,7 +148,7 @@ export const KioskHome: React.FC<KioskHomeProps> = ({
                 cursor: 'pointer',
                 fontSize: '11px',
                 fontWeight: 700,
-                backgroundColor: lang === 'en' ? '#0f2f3d' : 'transparent',
+                backgroundColor: lang === 'en' ? 'var(--sa-navy)' : 'transparent',
                 color: lang === 'en' ? '#ffffff' : '#6b6455',
                 transition: 'all 0.15s ease'
               }}
@@ -167,7 +169,7 @@ export const KioskHome: React.FC<KioskHomeProps> = ({
                 borderRadius: '8px',
                 border: '1px solid #e0d9c4',
                 backgroundColor: '#ffffff',
-                color: '#1f5c4a',
+                color: 'var(--sa-green-dark)',
                 fontSize: '11.5px',
                 fontWeight: 600,
                 cursor: 'pointer',
@@ -194,7 +196,7 @@ export const KioskHome: React.FC<KioskHomeProps> = ({
               borderRadius: '8px',
               border: '1px solid #e0d9c4',
               backgroundColor: '#ffffff',
-              color: '#0f2f3d',
+              color: 'var(--sa-navy)',
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
@@ -257,7 +259,7 @@ export const KioskHome: React.FC<KioskHomeProps> = ({
               gap: '20px'
             }}
           >
-            {/* Brand Lockup: OSCT + SLICKBAR */}
+            {/* Brand Lockup: event logos */}
             <div
               style={{
                 display: 'flex',
@@ -266,27 +268,15 @@ export const KioskHome: React.FC<KioskHomeProps> = ({
                 flexWrap: 'wrap'
               }}
             >
-              <img
-                src="/osct-logo.png"
-                alt="Oil Spill Combat Team"
-                style={{
+              <EventLogos settings={settings} imgStyle={{
                   height: 'clamp(88px, 11vw, 128px)',
                   width: 'auto',
                   objectFit: 'contain'
-                }}
-              />
-              <img
-                src="/sli-logo.png"
-                alt="SLICKBAR"
-                style={{
-                  height: 'clamp(88px, 11vw, 128px)',
-                  width: 'auto',
-                  objectFit: 'contain'
-                }}
-              />
+                }} />
             </div>
 
-            {/* Event Badge */}
+            {/* Event Badge (only when the event has a date) */}
+            {settings.date_range && (
             <div
               style={{
                 display: 'inline-flex',
@@ -296,7 +286,7 @@ export const KioskHome: React.FC<KioskHomeProps> = ({
                 borderRadius: '999px',
                 background: 'rgba(31, 92, 74, 0.08)',
                 border: '1px solid rgba(31, 92, 74, 0.2)',
-                color: '#1f5c4a',
+                color: 'var(--sa-green-dark)',
                 fontSize: '11px',
                 fontWeight: 700,
                 letterSpacing: '0.8px',
@@ -304,9 +294,10 @@ export const KioskHome: React.FC<KioskHomeProps> = ({
                 width: 'fit-content'
               }}
             >
-              <Sparkles size={13} color="#b8933e" />
-              <span>{settings.date_range || t.exhibitionDate}</span>
+              <Sparkles size={13} style={{ color: 'var(--sa-gold)' }} />
+              <span>{settings.date_range}</span>
             </div>
+            )}
 
             {/* Main Welcome Heading */}
             <div>
@@ -316,12 +307,12 @@ export const KioskHome: React.FC<KioskHomeProps> = ({
                   fontSize: 'clamp(27px, 4vw, 42px)',
                   fontWeight: 800,
                   letterSpacing: '-0.02em',
-                  color: '#0f2f3d',
+                  color: 'var(--sa-navy)',
                   lineHeight: 1.15,
                   marginBottom: '12px'
                 }}
               >
-                {t.heroWelcome}
+                {getEventText(settings, lang, 'welcome_title')}
               </h1>
               <p
                 style={{
@@ -331,7 +322,7 @@ export const KioskHome: React.FC<KioskHomeProps> = ({
                   maxWidth: '460px'
                 }}
               >
-                {t.heroDesc}
+                {getEventText(settings, lang, 'welcome_desc')}
               </p>
             </div>
 
@@ -346,7 +337,7 @@ export const KioskHome: React.FC<KioskHomeProps> = ({
                 borderRadius: '16px',
                 border: 'none',
                 cursor: 'pointer',
-                background: 'linear-gradient(135deg, #1f5c4a 0%, #17483a 60%, #0f2f3d 100%)',
+                background: 'linear-gradient(135deg, var(--sa-green-dark) 0%, #17483a 60%, var(--sa-navy) 100%)',
                 color: '#ffffff',
                 boxShadow: '0 12px 32px rgba(31, 92, 74, 0.35)',
                 display: 'flex',
@@ -428,8 +419,8 @@ export const KioskHome: React.FC<KioskHomeProps> = ({
                 gap: '6px',
                 padding: '4px 12px',
                 borderRadius: '999px',
-                backgroundColor: '#e4f0e9',
-                color: '#1f5c4a',
+                backgroundColor: 'var(--sa-green-light)',
+                color: 'var(--sa-green-dark)',
                 fontSize: '11px',
                 fontWeight: 600
               }}
@@ -439,7 +430,7 @@ export const KioskHome: React.FC<KioskHomeProps> = ({
                   width: '7px',
                   height: '7px',
                   borderRadius: '50%',
-                  backgroundColor: '#2f7d5c',
+                  backgroundColor: 'var(--sa-green-emerald)',
                   display: 'inline-block',
                   animation: 'sa-pulse 1.8s infinite'
                 }}
@@ -473,7 +464,7 @@ export const KioskHome: React.FC<KioskHomeProps> = ({
                 />
               ) : (
                 <div style={{ width: '220px', height: '220px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <QrCode size={48} color="#0f2f3d" />
+                  <QrCode size={48} style={{ color: 'var(--sa-navy)' }} />
                 </div>
               )}
             </div>
@@ -484,7 +475,7 @@ export const KioskHome: React.FC<KioskHomeProps> = ({
                 style={{
                   fontWeight: 700,
                   fontSize: '16px',
-                  color: '#0f2f3d',
+                  color: 'var(--sa-navy)',
                   marginBottom: '4px'
                 }}
               >
@@ -520,7 +511,7 @@ export const KioskHome: React.FC<KioskHomeProps> = ({
         }}
       >
         <div>
-          {settings.company_name} • {settings.kiosk_venue}
+          {[settings.company_name, settings.kiosk_venue].filter(Boolean).join(' • ')}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <span
@@ -528,7 +519,7 @@ export const KioskHome: React.FC<KioskHomeProps> = ({
               width: '6px',
               height: '6px',
               borderRadius: '50%',
-              backgroundColor: '#2f7d5c',
+              backgroundColor: 'var(--sa-green-emerald)',
               display: 'inline-block'
             }}
           />

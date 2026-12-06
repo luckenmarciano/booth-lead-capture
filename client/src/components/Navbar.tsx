@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { AppMode, BoothSettings, Language } from '../types/lead';
 import { DICT } from '../data/dictionary';
+import { EventLogos } from './EventLogos';
 
 interface NavbarProps {
   currentMode: AppMode;
@@ -60,7 +61,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     alignItems: 'center',
     gap: '6px',
     backgroundColor: active ? '#ffffff' : 'transparent',
-    color: active ? '#0f2f3d' : 'rgba(255, 255, 255, 0.75)',
+    color: active ? 'var(--sa-navy)' : 'rgba(255, 255, 255, 0.75)',
     transition: 'all 0.18s ease'
   });
 
@@ -73,7 +74,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     fontWeight: 700,
     letterSpacing: '0.3px',
     backgroundColor: active ? '#ffffff' : 'transparent',
-    color: active ? '#0f2f3d' : 'rgba(255, 255, 255, 0.7)',
+    color: active ? 'var(--sa-navy)' : 'rgba(255, 255, 255, 0.7)',
     transition: 'all 0.18s ease'
   });
 
@@ -83,7 +84,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         position: 'sticky',
         top: 0,
         zIndex: 50,
-        backgroundColor: '#0f2f3d',
+        backgroundColor: 'var(--sa-navy)',
         color: '#ffffff',
         padding: '12px 24px',
         display: 'flex',
@@ -97,30 +98,14 @@ export const Navbar: React.FC<NavbarProps> = ({
     >
       {/* Brand & Title */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }} onClick={() => onSelectMode('kiosk')}>
-        <img
-          src="/osct-logo.png"
-          alt="Oil Spill Combat Team"
-          style={{
+        <EventLogos settings={settings} imgStyle={{
             width: '40px',
             height: '40px',
             objectFit: 'contain',
             flex: 'none',
             background: '#ffffff',
             borderRadius: '50%'
-          }}
-        />
-        <img
-          src="/sli-logo.png"
-          alt="SLICKBAR"
-          style={{
-            width: '40px',
-            height: '40px',
-            objectFit: 'contain',
-            flex: 'none',
-            background: '#ffffff',
-            borderRadius: '50%'
-          }}
-        />
+          }} />
         <div>
           <div
             style={{
@@ -131,7 +116,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               lineHeight: 1.15
             }}
           >
-            {settings.company_name || 'SpillAsia 2026'}
+            {settings.company_name}
           </div>
           <div
             style={{

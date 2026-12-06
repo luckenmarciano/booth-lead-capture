@@ -13,6 +13,7 @@ import QRCode from 'qrcode';
 import { BoothSettings, Language } from '../types/lead';
 import { DICT } from '../data/dictionary';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { EventLogos } from './EventLogos';
 
 interface QRStandeeGeneratorProps {
   settings: BoothSettings;
@@ -31,20 +32,20 @@ export const QRStandeeGenerator: React.FC<QRStandeeGeneratorProps> = ({
 
   useEffect(() => {
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
-    const url = `${origin}?mode=mobile&booth=${encodeURIComponent(settings.booth_id)}`;
+    const url = `${origin}?mode=mobile&event=${encodeURIComponent(settings.event_id || '')}&booth=${encodeURIComponent(settings.booth_id)}`;
     setTargetUrl(url);
 
     QRCode.toDataURL(url, {
       width: 480,
       margin: 1.5,
       color: {
-        dark: '#0f2f3d',
+        dark: settings.theme_primary || '#0f2f3d',
         light: '#ffffff'
       }
     })
       .then(setQrDataUrl)
       .catch(console.error);
-  }, [settings.booth_id]);
+  }, [settings.booth_id, settings.event_id, settings.theme_primary]);
 
   const handlePrint = () => {
     window.print();
@@ -80,7 +81,7 @@ export const QRStandeeGenerator: React.FC<QRStandeeGeneratorProps> = ({
         }}
       >
         <div>
-          <div style={{ fontFamily: 'var(--font-display)', fontSize: '18px', fontWeight: 600, color: '#0f2f3d' }}>
+          <div style={{ fontFamily: 'var(--font-display)', fontSize: '18px', fontWeight: 600, color: 'var(--sa-navy)' }}>
             Booth Desk Standee Generator
           </div>
           <div style={{ fontSize: '12px', color: '#8a8371' }}>
@@ -97,7 +98,7 @@ export const QRStandeeGenerator: React.FC<QRStandeeGeneratorProps> = ({
                 padding: '6px 14px',
                 borderRadius: '6px',
                 border: 'none',
-                backgroundColor: sizeFormat === 'A5' ? '#0f2f3d' : 'transparent',
+                backgroundColor: sizeFormat === 'A5' ? 'var(--sa-navy)' : 'transparent',
                 color: sizeFormat === 'A5' ? '#ffffff' : '#6b6455',
                 fontSize: '12px',
                 fontWeight: 600,
@@ -113,7 +114,7 @@ export const QRStandeeGenerator: React.FC<QRStandeeGeneratorProps> = ({
                 padding: '6px 14px',
                 borderRadius: '6px',
                 border: 'none',
-                backgroundColor: sizeFormat === 'A4' ? '#0f2f3d' : 'transparent',
+                backgroundColor: sizeFormat === 'A4' ? 'var(--sa-navy)' : 'transparent',
                 color: sizeFormat === 'A4' ? '#ffffff' : '#6b6455',
                 fontSize: '12px',
                 fontWeight: 600,
@@ -170,7 +171,7 @@ export const QRStandeeGenerator: React.FC<QRStandeeGeneratorProps> = ({
           flexDirection: 'column',
           justifyContent: 'space-between',
           textAlign: 'center',
-          color: '#0f2f3d',
+          color: 'var(--sa-navy)',
           position: 'relative',
           overflow: 'hidden'
         }}
@@ -183,7 +184,7 @@ export const QRStandeeGenerator: React.FC<QRStandeeGeneratorProps> = ({
             left: 0,
             right: 0,
             height: '8px',
-            background: 'linear-gradient(90deg, #1f5c4a 0%, #b8933e 50%, #2f7d5c 100%)'
+            background: 'linear-gradient(90deg, var(--sa-green-dark) 0%, var(--sa-gold) 50%, var(--sa-green-emerald) 100%)'
           }}
         />
 
@@ -198,26 +199,12 @@ export const QRStandeeGenerator: React.FC<QRStandeeGeneratorProps> = ({
               margin: '0 auto 12px'
             }}
           >
-            <img
-              src="/osct-logo.png"
-              alt="Oil Spill Combat Team"
-              style={{
+            <EventLogos settings={settings} imgStyle={{
                 width: '54px',
                 height: '54px',
                 objectFit: 'contain',
                 display: 'block'
-              }}
-            />
-            <img
-              src="/sli-logo.png"
-              alt="SLICKBAR"
-              style={{
-                width: '54px',
-                height: '54px',
-                objectFit: 'contain',
-                display: 'block'
-              }}
-            />
+              }} />
           </div>
 
           <div
@@ -225,12 +212,12 @@ export const QRStandeeGenerator: React.FC<QRStandeeGeneratorProps> = ({
               fontSize: '11px',
               letterSpacing: '2px',
               textTransform: 'uppercase',
-              color: '#b8933e',
+              color: 'var(--sa-gold)',
               fontWeight: 700,
               marginBottom: '4px'
             }}
           >
-            {settings.kiosk_venue || 'Jakarta Convention Center'} • {settings.booth_id}
+            {[settings.kiosk_venue, settings.booth_id].filter(Boolean).join(' • ')}
           </div>
 
           <h1
@@ -238,7 +225,7 @@ export const QRStandeeGenerator: React.FC<QRStandeeGeneratorProps> = ({
               fontFamily: 'var(--font-display)',
               fontSize: sizeFormat === 'A5' ? '26px' : '34px',
               fontWeight: 700,
-              color: '#0f2f3d',
+              color: 'var(--sa-navy)',
               lineHeight: 1.15,
               marginBottom: '8px'
             }}
@@ -290,7 +277,7 @@ export const QRStandeeGenerator: React.FC<QRStandeeGeneratorProps> = ({
 
           <div
             style={{
-              backgroundColor: '#0f2f3d',
+              backgroundColor: 'var(--sa-navy)',
               color: '#ffffff',
               padding: '6px 18px',
               borderRadius: '999px',
@@ -317,25 +304,25 @@ export const QRStandeeGenerator: React.FC<QRStandeeGeneratorProps> = ({
           }}
         >
           <div>
-            <div style={{ fontSize: '14px', fontWeight: 800, color: '#1f5c4a', marginBottom: '2px' }}>1</div>
-            <div style={{ fontSize: '10.5px', fontWeight: 600, color: '#0f2f3d' }}>Open Camera</div>
+            <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--sa-green-dark)', marginBottom: '2px' }}>1</div>
+            <div style={{ fontSize: '10.5px', fontWeight: 600, color: 'var(--sa-navy)' }}>Open Camera</div>
             <div style={{ fontSize: '9px', color: '#8a8371' }}>Point at QR above</div>
           </div>
           <div>
-            <div style={{ fontSize: '14px', fontWeight: 800, color: '#1f5c4a', marginBottom: '2px' }}>2</div>
-            <div style={{ fontSize: '10.5px', fontWeight: 600, color: '#0f2f3d' }}>Fill Guest Book</div>
+            <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--sa-green-dark)', marginBottom: '2px' }}>2</div>
+            <div style={{ fontSize: '10.5px', fontWeight: 600, color: 'var(--sa-navy)' }}>Fill Guest Book</div>
             <div style={{ fontSize: '9px', color: '#8a8371' }}>Only takes 30 seconds</div>
           </div>
           <div>
-            <div style={{ fontSize: '14px', fontWeight: 800, color: '#1f5c4a', marginBottom: '2px' }}>3</div>
-            <div style={{ fontSize: '10.5px', fontWeight: 600, color: '#0f2f3d' }}>Get Catalog</div>
+            <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--sa-green-dark)', marginBottom: '2px' }}>3</div>
+            <div style={{ fontSize: '10.5px', fontWeight: 600, color: 'var(--sa-navy)' }}>Get Catalog</div>
             <div style={{ fontSize: '9px', color: '#8a8371' }}>& Free Consultation</div>
           </div>
         </div>
 
         {/* Footer */}
         <div style={{ fontSize: '10px', color: '#8a8371', marginTop: '16px' }}>
-          {settings.date_range || '09 – 11 Sept 2026'} • Powered by SpillAsia Digital Booth
+          {[settings.date_range, settings.powered_by_text].filter(Boolean).join(' • ')}
         </div>
       </div>
     </div>

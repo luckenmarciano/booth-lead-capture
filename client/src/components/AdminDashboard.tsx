@@ -21,9 +21,9 @@ import {
   Layers,
   ArrowUpDown
 } from 'lucide-react';
-import { Lead, LeadStats, BoothSettings, Language } from '../types/lead';
+import { Lead, LeadStats, BoothSettings, Language, EventConfig } from '../types/lead';
 import { offlineDB } from '../services/db';
-import { fetchLeads, fetchStats, deleteLeadApi, verifyAdminPinApi } from '../services/api';
+import { fetchLeads, fetchStats, deleteLeadApi, verifyAdminPinApi, fetchEventsApi } from '../services/api';
 import { exportToExcel as runExportToExcel, exportToPdf as runExportToPdf, exportToCsv as runExportToCsv } from '../services/exportService';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -56,6 +56,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   const [toastMsg, setToastMsg] = useState('');
   const [isExporting, setIsExporting] = useState<'csv' | 'excel' | 'pdf' | null>(null);
+  // '' = the active event; 'all' = every event
+  const [selectedEventId, setSelectedEventId] = useState('');
+  const [eventList, setEventList] = useState<EventConfig[]>([]);
+  const effectiveEventId = selectedEventId || settings.event_id || '';
 
   const { isOnline, pendingCount } = useNetworkStatus();
 
@@ -91,9 +95,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           const leadsRes = await fetchLeads({
             search: searchQuery,
             interest: selectedInterest,
-            source: selectedSource
+            source: selectedSource,
+            event_id: effectiveEventId || undefined
           });
-          const statsRes = await fetchStats();
+          const statsRes = await fetchStats(effectiveEventId || undefined);
           if (leadsRes.success) setLeads(leadsRes.data);
           if (statsRes.success) setStats(statsRes.data);
           setLoading(false);
@@ -104,7 +109,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       }
 
       // Offline fallback: load from IndexedDB
-      const localLeads = await offlineDB.getLocalLeads();
+      const allLocalLeads = await offlineDB.getLocalLeads();
+      const localLeads =
+        !effectiveEventId || effectiveEventId === 'all'
+          ? allLocalLeads
+          : allLocalLeads.filter((l) => (l.event_id || settings.event_id) === effectiveEventId);
       let filtered = localLeads;
       if (searchQuery) {
         const q = searchQuery.toLowerCase();
@@ -161,7 +170,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (isAuthenticated) {
       loadDashboardData();
     }
-  }, [isAuthenticated, searchQuery, selectedInterest, selectedSource, isOnline]);
+  }, [isAuthenticated, searchQuery, selectedInterest, selectedSource, isOnline, effectiveEventId]);
+
+  // Event list for the event picker (needs the server)
+  useEffect(() => {
+    if (!isAuthenticated || !isOnline) return;
+    fetchEventsApi()
+      .then((res) => setEventList(res.data))
+      .catch(() => setEventList([]));
+  }, [isAuthenticated, isOnline, settings.event_id]);
+
+  // Exports carry the name of the event being viewed.
+  const viewedEvent = eventList.find((e) => e.id === effectiveEventId);
+  const exportSettings: BoothSettings =
+    effectiveEventId === 'all'
+      ? { ...settings, company_name: lang === 'id' ? 'Semua Event' : 'All Events', kiosk_venue: '', booth_id: '' }
+      : viewedEvent
+      ? { ...settings, company_name: viewedEvent.name, kiosk_venue: viewedEvent.kiosk_venue, booth_id: viewedEvent.booth_id }
+      : settings;
+  const exportEventNames =
+    effectiveEventId === 'all' ? Object.fromEntries(eventList.map((e) => [e.id, e.name])) : undefined;
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -192,7 +220,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
     setIsExporting('csv');
     try {
-      const res = await runExportToCsv(leads, settings, lang);
+      const res = await runExportToCsv(leads, exportSettings, lang, exportEventNames);
       if (res.success) {
         showToast(lang === 'id' ? `File CSV berhasil diunduh (${res.filename})` : `CSV file downloaded (${res.filename})`);
       }
@@ -210,7 +238,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
     setIsExporting('excel');
     try {
-      const res = await runExportToExcel(leads, settings, lang);
+      const res = await runExportToExcel(leads, exportSettings, lang, exportEventNames);
       if (res.success) {
         showToast(lang === 'id' ? `File Excel (.xlsx) berhasil diunduh (${res.filename})` : `Excel (.xlsx) downloaded (${res.filename})`);
       }
@@ -228,7 +256,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
     setIsExporting('pdf');
     try {
-      const res = await runExportToPdf(leads, settings, lang);
+      const res = await runExportToPdf(leads, exportSettings, lang);
       if (res.success) {
         showToast(lang === 'id' ? `File PDF (.pdf) berhasil diunduh (${res.filename})` : `PDF (.pdf) downloaded (${res.filename})`);
       }
@@ -246,7 +274,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       cleanPhone = '62' + cleanPhone.substring(1);
     }
     const greeting = encodeURIComponent(
-      `Hi ${lead.full_name}, greetings from the ${settings.company_name} team at booth ${settings.booth_id} (${settings.kiosk_venue || 'Jakarta Convention Center'}). Thank you for visiting and signing our guest book!`
+      `Hi ${lead.full_name}, greetings from the ${settings.company_name} team at booth ${settings.booth_id} ${settings.kiosk_venue ? `(${settings.kiosk_venue})` : ''}. Thank you for visiting and signing our guest book!`
     );
     window.open(`https://wa.me/${cleanPhone}?text=${greeting}`, '_blank');
   };
@@ -280,11 +308,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               width: '54px',
               height: '54px',
               borderRadius: '50%',
-              backgroundColor: '#e4f0e9',
+              backgroundColor: 'var(--sa-green-light)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#1f5c4a',
+              color: 'var(--sa-green-dark)',
               margin: '0 auto 16px'
             }}
           >
@@ -296,7 +324,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               fontFamily: 'var(--font-display)',
               fontSize: '21px',
               fontWeight: 600,
-              color: '#0f2f3d',
+              color: 'var(--sa-navy)',
               marginBottom: '6px'
             }}
           >
@@ -336,7 +364,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Calculate percentages for interest breakdown & source
   const totalLeadsCount = stats?.total || leads.length || 1;
-  const INTEREST_COLORS = ['#1f5c4a', '#b8933e', '#2f7d5c', '#0f2f3d', '#8a8371'];
+  const INTEREST_COLORS = ['var(--sa-green-dark)', 'var(--sa-gold)', 'var(--sa-green-emerald)', 'var(--sa-navy)', '#8a8371'];
   const interestRows = Object.entries(stats?.interestCounts || {})
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5)
@@ -379,7 +407,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               position: 'fixed',
               bottom: '24px',
               right: '24px',
-              backgroundColor: '#0f2f3d',
+              backgroundColor: 'var(--sa-navy)',
               color: '#ffffff',
               padding: '12px 20px',
               borderRadius: '10px',
@@ -397,6 +425,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
         )}
 
+        {/* EVENT PICKER */}
+        {eventList.length > 0 && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--sa-navy)' }}>{lang === 'id' ? 'Event:' : 'Event:'}</span>
+            <select
+              className="sa-input"
+              style={{ width: 'auto', minWidth: '220px', paddingBlock: '8px', fontSize: '12.5px', fontWeight: 600 }}
+              value={effectiveEventId}
+              onChange={(e) => setSelectedEventId(e.target.value === settings.event_id ? '' : e.target.value)}
+            >
+              {eventList.map((ev) => (
+                <option key={ev.id} value={ev.id}>
+                  {ev.name}
+                  {ev.id === settings.event_id ? (lang === 'id' ? ' (aktif)' : ' (active)') : ''} · {ev.lead_count || 0}
+                </option>
+              ))}
+              <option value="all">{lang === 'id' ? 'Semua event' : 'All events'}</option>
+            </select>
+          </div>
+        )}
+
         {/* TOP KPI STAT CARDS (Matching Mockup exactly) */}
         <div
           style={{
@@ -407,8 +456,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         >
           {/* 1. Total Pengunjung */}
           <div style={{ backgroundColor: '#ffffff', borderRadius: '14px', padding: '18px 20px', border: '1px solid #e6e0cd' }}>
-            <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#1f5c4a', marginBottom: '10px' }} />
-            <div style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(26px, 7vw, 32px)', fontWeight: 700, letterSpacing: '-0.02em', color: '#0f2f3d', lineHeight: 1.1, minHeight: '36px', display: 'flex', alignItems: 'center' }}>
+            <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--sa-green-dark)', marginBottom: '10px' }} />
+            <div style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(26px, 7vw, 32px)', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--sa-navy)', lineHeight: 1.1, minHeight: '36px', display: 'flex', alignItems: 'center' }}>
               {stats?.total ?? leads.length}
             </div>
             <div style={{ fontSize: '11.5px', color: '#8a8371', marginTop: '4px' }}>
@@ -418,8 +467,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
           {/* 2. Hari Ini */}
           <div style={{ backgroundColor: '#ffffff', borderRadius: '14px', padding: '18px 20px', border: '1px solid #e6e0cd' }}>
-            <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#b8933e', marginBottom: '10px' }} />
-            <div style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(26px, 7vw, 32px)', fontWeight: 700, letterSpacing: '-0.02em', color: '#0f2f3d', lineHeight: 1.1, minHeight: '36px', display: 'flex', alignItems: 'center' }}>
+            <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--sa-gold)', marginBottom: '10px' }} />
+            <div style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(26px, 7vw, 32px)', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--sa-navy)', lineHeight: 1.1, minHeight: '36px', display: 'flex', alignItems: 'center' }}>
               {stats?.today ?? 0}
             </div>
             <div style={{ fontSize: '11.5px', color: '#8a8371', marginTop: '4px' }}>
@@ -430,7 +479,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           {/* 3. Menunggu Sync */}
           <div style={{ backgroundColor: '#ffffff', borderRadius: '14px', padding: '18px 20px', border: '1px solid #e6e0cd' }}>
             <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#c9932e', marginBottom: '10px' }} />
-            <div style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(26px, 7vw, 32px)', fontWeight: 700, letterSpacing: '-0.02em', color: '#0f2f3d', lineHeight: 1.1, minHeight: '36px', display: 'flex', alignItems: 'center' }}>
+            <div style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(26px, 7vw, 32px)', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--sa-navy)', lineHeight: 1.1, minHeight: '36px', display: 'flex', alignItems: 'center' }}>
               {pendingCount}
             </div>
             <div style={{ fontSize: '11.5px', color: '#8a8371', marginTop: '4px' }}>
@@ -440,8 +489,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
           {/* 4. Minat Terbanyak */}
           <div style={{ backgroundColor: '#ffffff', borderRadius: '14px', padding: '18px 20px', border: '1px solid #e6e0cd' }}>
-            <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#2f7d5c', marginBottom: '10px' }} />
-            <div style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 700, letterSpacing: '-0.02em', color: '#0f2f3d', lineHeight: 1.2, minHeight: '36px', display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--sa-green-emerald)', marginBottom: '10px' }} />
+            <div style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--sa-navy)', lineHeight: 1.2, minHeight: '36px', display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {topInterestText}
             </div>
             <div style={{ fontSize: '11.5px', color: '#8a8371', marginTop: '4px' }}>
@@ -462,7 +511,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, minmax(0, 1fr))', gap: '18px' }}>
             {/* Panel 1: Product Interest Breakdown */}
             <div style={{ backgroundColor: '#ffffff', borderRadius: '14px', border: '1px solid #e6e0cd', padding: '18px 20px' }}>
-              <div style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 700, letterSpacing: '-0.02em', color: '#0f2f3d', marginBottom: '14px' }}>
+              <div style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--sa-navy)', marginBottom: '14px' }}>
                 {t.interestPanelTitle}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -486,7 +535,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             {/* Panel 2: Data Source Breakdown */}
             <div style={{ backgroundColor: '#ffffff', borderRadius: '14px', border: '1px solid #e6e0cd', padding: '18px 20px' }}>
-              <div style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 700, letterSpacing: '-0.02em', color: '#0f2f3d', marginBottom: '14px' }}>
+              <div style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--sa-navy)', marginBottom: '14px' }}>
                 {t.sourcePanelTitle}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -496,7 +545,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <span>{kioskPercent}%</span>
                   </div>
                   <div style={{ height: '7px', borderRadius: '4px', backgroundColor: '#f0ead8' }}>
-                    <div style={{ height: '100%', width: `${kioskPercent}%`, borderRadius: '4px', backgroundColor: '#2f7d5c' }} />
+                    <div style={{ height: '100%', width: `${kioskPercent}%`, borderRadius: '4px', backgroundColor: 'var(--sa-green-emerald)' }} />
                   </div>
                 </div>
 
@@ -506,7 +555,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <span>{hpPercent}%</span>
                   </div>
                   <div style={{ height: '7px', borderRadius: '4px', backgroundColor: '#f0ead8' }}>
-                    <div style={{ height: '100%', width: `${hpPercent}%`, borderRadius: '4px', backgroundColor: '#0f2f3d' }} />
+                    <div style={{ height: '100%', width: `${hpPercent}%`, borderRadius: '4px', backgroundColor: 'var(--sa-navy)' }} />
                   </div>
                 </div>
               </div>
@@ -528,11 +577,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div style={{ fontFamily: 'var(--font-display)', fontSize: '16px', fontWeight: 700, letterSpacing: '-0.02em', color: '#0f2f3d' }}>
+                <div style={{ fontFamily: 'var(--font-display)', fontSize: '16px', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--sa-navy)' }}>
                   {t.tableTitle}
                 </div>
-                <div style={{ fontSize: '10.5px', color: '#2f7d5c', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#2f7d5c', display: 'inline-block', animation: 'sa-pulse 1.8s ease-in-out infinite' }} />
+                <div style={{ fontSize: '10.5px', color: 'var(--sa-green-emerald)', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--sa-green-emerald)', display: 'inline-block', animation: 'sa-pulse 1.8s ease-in-out infinite' }} />
                   <span>{t.live}</span>
                 </div>
               </div>
@@ -557,7 +606,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       borderRadius: '8px',
                       border: '1px solid #d8d0b8',
                       backgroundColor: isExporting === btn.key ? '#f4f0e3' : '#ffffff',
-                      color: '#0f2f3d',
+                      color: 'var(--sa-navy)',
                       fontSize: '11.5px',
                       fontWeight: 600,
                       cursor: isExporting !== null ? 'wait' : 'pointer',
@@ -654,7 +703,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             {row.company || '-'}
                           </td>
                           <td style={{ padding: '10px 16px', color: '#4a453a' }}>
-                            {row.city || 'Jakarta'}
+                            {row.city || '-'}
                           </td>
                           <td style={{ padding: '10px 16px', maxWidth: '230px' }}>
                             {row.whatsapp || row.email ? (
@@ -687,8 +736,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 borderRadius: '6px',
                                 fontSize: '10.5px',
                                 fontWeight: 600,
-                                backgroundColor: isKiosk ? '#e6eef2' : '#e4f0e9',
-                                color: isKiosk ? '#0f2f3d' : '#1f5c4a'
+                                backgroundColor: isKiosk ? '#e6eef2' : 'var(--sa-green-light)',
+                                color: isKiosk ? 'var(--sa-navy)' : 'var(--sa-green-dark)'
                               }}
                             >
                               {isKiosk ? t.badgeKiosk : t.badgeHp}
@@ -703,8 +752,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 borderRadius: '6px',
                                 fontSize: '10.5px',
                                 fontWeight: 600,
-                                backgroundColor: isSynced ? '#e4f0e9' : '#fff4de',
-                                color: isSynced ? '#1f5c4a' : '#8a5a00'
+                                backgroundColor: isSynced ? 'var(--sa-green-light)' : '#fff4de',
+                                color: isSynced ? 'var(--sa-green-dark)' : '#8a5a00'
                               }}
                             >
                               {isSynced ? t.badgeSynced : t.badgePending}
@@ -723,8 +772,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   minHeight: '34px',
                                   borderRadius: '6px',
                                   border: 'none',
-                                  backgroundColor: '#e4f0e9',
-                                  color: '#1f5c4a',
+                                  backgroundColor: 'var(--sa-green-light)',
+                                  color: 'var(--sa-green-dark)',
                                   cursor: row.whatsapp?.trim() ? 'pointer' : 'not-allowed',
                                   opacity: row.whatsapp?.trim() ? 1 : 0.4,
                                   display: 'flex',

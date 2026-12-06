@@ -16,6 +16,7 @@ import { BoothSettings, Lead, Language } from '../types/lead';
 import { syncService } from '../services/syncService';
 import { DICT } from '../data/dictionary';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { getEventText } from '../utils/eventBranding';
 
 interface MobileVisitorFormProps {
   settings: BoothSettings;
@@ -43,7 +44,7 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
   const [email, setEmail] = useState('');
   const [city, setCity] = useState('');
   const [selectedInterests, setSelectedInterests] = useState<string[]>([
-    settings.default_interests[0] || 'Oil Spill Combat Team'
+    settings.default_interests[0] || ''
   ]);
   const [notes, setNotes] = useState('');
 
@@ -56,7 +57,7 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
     setSelectedInterests((prev) => {
       const stillValid = prev.filter((i) => settings.default_interests.includes(i));
       if (stillValid.length > 0) return stillValid;
-      return [settings.default_interests[0] || 'Oil Spill Combat Team'];
+      return [settings.default_interests[0] || ''];
     });
   }, [settings.default_interests]);
 
@@ -92,13 +93,14 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
         id: 'lead_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
         full_name: fullName.trim(),
         company: company.trim() || '-',
-        city: city.trim() || 'Jakarta',
+        city: city.trim(),
         whatsapp: whatsapp.trim(),
         email: email.trim(),
-        interests: selectedInterests.length > 0 ? selectedInterests : [settings.default_interests[0] || 'Oil Spill Combat Team'],
+        interests: selectedInterests.length > 0 ? selectedInterests : [settings.default_interests[0] || ''],
         notes: notes.trim() || undefined,
         source: 'mobile_qr' as const,
-        booth_id: settings.booth_id
+        booth_id: settings.booth_id,
+        event_id: settings.event_id
       };
 
       const result = await syncService.submitLead(leadPayload);
@@ -135,7 +137,7 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
     setWhatsapp('');
     setEmail('');
     setCity('');
-    setSelectedInterests([settings.default_interests[0] || 'Oil Spill Combat Team']);
+    setSelectedInterests([settings.default_interests[0] || '']);
     setNotes('');
     setIsSubmitted(false);
     setLastSubmittedLead(null);
@@ -169,7 +171,7 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
         {!isSubmitted && (
         <div
           style={{
-            background: 'linear-gradient(120deg, #0f2f3d 0%, #1f5c4a 100%)',
+            background: 'linear-gradient(120deg, var(--sa-navy) 0%, var(--sa-green-dark) 100%)',
             padding: '22px 20px 18px',
             color: '#ffffff',
             display: 'flex',
@@ -214,7 +216,7 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
                   fontWeight: 700
                 }}
               >
-                {settings.company_name || 'SpillAsia 2026'} • {settings.booth_id}
+                {[settings.company_name, settings.booth_id].filter(Boolean).join(' • ')}
               </div>
               <div
                 style={{
@@ -225,7 +227,7 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
                   lineHeight: 1.2
                 }}
               >
-                {t.formTitle}
+                {getEventText(settings, lang, 'form_title')}
               </div>
             </div>
           </div>
@@ -255,7 +257,7 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
                   fontSize: '10.5px',
                   fontWeight: 700,
                   backgroundColor: lang === 'id' ? '#ffffff' : 'transparent',
-                  color: lang === 'id' ? '#0f2f3d' : '#ffffff'
+                  color: lang === 'id' ? 'var(--sa-navy)' : '#ffffff'
                 }}
               >
                 ID
@@ -271,7 +273,7 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
                   fontSize: '10.5px',
                   fontWeight: 700,
                   backgroundColor: lang === 'en' ? '#ffffff' : 'transparent',
-                  color: lang === 'en' ? '#0f2f3d' : '#ffffff'
+                  color: lang === 'en' ? 'var(--sa-navy)' : '#ffffff'
                 }}
               >
                 EN
@@ -298,11 +300,11 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
                 width: '60px',
                 height: '60px',
                 borderRadius: '50%',
-                backgroundColor: '#e4f0e9',
+                backgroundColor: 'var(--sa-green-light)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: '#1f5c4a',
+                color: 'var(--sa-green-dark)',
                 boxShadow: '0 4px 16px rgba(31,92,74,0.15)'
               }}
             >
@@ -314,17 +316,17 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
                 fontFamily: 'var(--font-display)',
                 fontSize: '22px',
                 fontWeight: 700,
-                color: '#0f2f3d',
+                color: 'var(--sa-navy)',
                 margin: 0
               }}
             >
               {lastSubmittedLead
-                ? (lang === 'id' ? `Terima Kasih, ${lastSubmittedLead.full_name}!` : `Thank You, ${lastSubmittedLead.full_name}!`)
+                ? getEventText(settings, lang, 'thankyou_title', { name: lastSubmittedLead.full_name })
                 : t.thankYouTitle}
             </h2>
 
             <p style={{ fontSize: '13.5px', color: '#6b6455', margin: 0, maxWidth: '340px', lineHeight: 1.5 }}>
-              {t.thankYouSubtitle}
+              {getEventText(settings, lang, 'thankyou_desc')}
             </p>
 
             {/* Reset / Fill Again Button */}
@@ -337,7 +339,7 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
                 borderRadius: '12px',
                 border: 'none',
                 cursor: 'pointer',
-                background: 'linear-gradient(135deg, #1f5c4a 0%, #0f2f3d 100%)',
+                background: 'linear-gradient(135deg, var(--sa-green-dark) 0%, var(--sa-navy) 100%)',
                 color: '#ffffff',
                 fontSize: '13.5px',
                 fontWeight: 700,
@@ -373,8 +375,8 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
 
             {/* 1. Nama Lengkap */}
             <div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: '#0f2f3d', marginBottom: '6px' }}>
-                <User size={14} color="#1f5c4a" />
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: 'var(--sa-navy)', marginBottom: '6px' }}>
+                <User size={14} style={{ color: 'var(--sa-green-dark)' }} />
                 <span>{t.fullNameLabel}</span>
               </label>
               <input
@@ -390,7 +392,7 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
                   border: '1px solid #dcd5be',
                   backgroundColor: '#ffffff',
                   fontSize: '13.5px',
-                  color: '#0f2f3d',
+                  color: 'var(--sa-navy)',
                   outline: 'none',
                   boxSizing: 'border-box'
                 }}
@@ -399,8 +401,8 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
 
             {/* 2. Perusahaan */}
             <div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: '#0f2f3d', marginBottom: '6px' }}>
-                <Building size={14} color="#1f5c4a" />
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: 'var(--sa-navy)', marginBottom: '6px' }}>
+                <Building size={14} style={{ color: 'var(--sa-green-dark)' }} />
                 <span>{t.companyLabel}</span>
               </label>
               <input
@@ -415,7 +417,7 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
                   border: '1px solid #dcd5be',
                   backgroundColor: '#ffffff',
                   fontSize: '13.5px',
-                  color: '#0f2f3d',
+                  color: 'var(--sa-navy)',
                   outline: 'none',
                   boxSizing: 'border-box'
                 }}
@@ -424,8 +426,8 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
 
             {/* 3. Nomor WhatsApp */}
             <div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: '#0f2f3d', marginBottom: '6px' }}>
-                <Phone size={14} color="#1f5c4a" />
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: 'var(--sa-navy)', marginBottom: '6px' }}>
+                <Phone size={14} style={{ color: 'var(--sa-green-dark)' }} />
                 <span>{t.whatsappLabel}</span>
               </label>
               <input
@@ -440,7 +442,7 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
                   border: '1px solid #dcd5be',
                   backgroundColor: '#ffffff',
                   fontSize: '13.5px',
-                  color: '#0f2f3d',
+                  color: 'var(--sa-navy)',
                   outline: 'none',
                   boxSizing: 'border-box'
                 }}
@@ -450,8 +452,8 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
             {/* 4. Email & Kota (Row) */}
             <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '10px' }}>
               <div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11.5px', fontWeight: 700, color: '#0f2f3d', marginBottom: '6px' }}>
-                  <Mail size={13} color="#1f5c4a" />
+                <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11.5px', fontWeight: 700, color: 'var(--sa-navy)', marginBottom: '6px' }}>
+                  <Mail size={13} style={{ color: 'var(--sa-green-dark)' }} />
                   <span>{t.emailLabel}</span>
                 </label>
                 <input
@@ -467,7 +469,7 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
                     border: '1px solid #dcd5be',
                     backgroundColor: '#ffffff',
                     fontSize: '12.5px',
-                    color: '#0f2f3d',
+                    color: 'var(--sa-navy)',
                     outline: 'none',
                     boxSizing: 'border-box'
                   }}
@@ -475,8 +477,8 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
               </div>
 
               <div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11.5px', fontWeight: 700, color: '#0f2f3d', marginBottom: '6px' }}>
-                  <MapPin size={13} color="#1f5c4a" />
+                <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11.5px', fontWeight: 700, color: 'var(--sa-navy)', marginBottom: '6px' }}>
+                  <MapPin size={13} style={{ color: 'var(--sa-green-dark)' }} />
                   <span>{t.cityLabel}</span>
                 </label>
                 <input
@@ -491,7 +493,7 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
                     border: '1px solid #dcd5be',
                     backgroundColor: '#ffffff',
                     fontSize: '12.5px',
-                    color: '#0f2f3d',
+                    color: 'var(--sa-navy)',
                     outline: 'none',
                     boxSizing: 'border-box'
                   }}
@@ -501,7 +503,7 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
 
             {/* 5. Minat Produk (Chips) */}
             <div>
-              <div style={{ fontSize: '12px', fontWeight: 700, color: '#0f2f3d', marginBottom: '8px' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--sa-navy)', marginBottom: '8px' }}>
                 {t.interestsLabel}
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
@@ -516,8 +518,8 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
                         padding: '10px 14px',
                         minHeight: '40px',
                         borderRadius: '999px',
-                        border: isSelected ? '1.5px solid #1f5c4a' : '1px solid #d8d1bc',
-                        backgroundColor: isSelected ? '#1f5c4a' : '#ffffff',
+                        border: isSelected ? '1.5px solid var(--sa-green-dark)' : '1px solid #d8d1bc',
+                        backgroundColor: isSelected ? 'var(--sa-green-dark)' : '#ffffff',
                         color: isSelected ? '#ffffff' : '#333333',
                         fontSize: '12.5px',
                         fontWeight: 600,
@@ -538,7 +540,7 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
 
             {/* 6. Catatan / Pertanyaan */}
             <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#0f2f3d', marginBottom: '6px' }}>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--sa-navy)', marginBottom: '6px' }}>
                 {t.labelNotes}
               </label>
               <textarea
@@ -553,7 +555,7 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
                   border: '1px solid #dcd5be',
                   backgroundColor: '#ffffff',
                   fontSize: '12.5px',
-                  color: '#0f2f3d',
+                  color: 'var(--sa-navy)',
                   outline: 'none',
                   boxSizing: 'border-box',
                   resize: 'vertical',
@@ -572,7 +574,7 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
                 borderRadius: '14px',
                 border: 'none',
                 cursor: isSubmitting ? 'not-allowed' : 'pointer',
-                background: 'linear-gradient(135deg, #1f5c4a 0%, #0f2f3d 100%)',
+                background: 'linear-gradient(135deg, var(--sa-green-dark) 0%, var(--sa-navy) 100%)',
                 color: '#ffffff',
                 fontSize: '14.5px',
                 fontWeight: 700,
@@ -594,7 +596,7 @@ export const MobileVisitorForm: React.FC<MobileVisitorFormProps> = ({
 
       {/* Footer Branding */}
       <div style={{ marginTop: '16px', fontSize: '11px', color: '#8a8371', textAlign: 'center' }}>
-        OSCT - SLICKBAR • {settings.company_name} • {settings.kiosk_venue}
+        {[settings.footer_text, settings.company_name, settings.kiosk_venue].filter(Boolean).join(' • ')}
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import React from 'react';
 import { CheckCircle2, RotateCcw } from 'lucide-react';
 import { BoothSettings, Lead, Language } from '../types/lead';
 import { DICT } from '../data/dictionary';
+import { getEventText } from '../utils/eventBranding';
 
 interface ThankYouScreenProps {
   lead: Lead;
@@ -52,11 +53,11 @@ export const ThankYouScreen: React.FC<ThankYouScreenProps> = ({
             width: '72px',
             height: '72px',
             borderRadius: '50%',
-            backgroundColor: '#e4f0e9',
+            backgroundColor: 'var(--sa-green-light)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#1f5c4a',
+            color: 'var(--sa-green-dark)',
             boxShadow: '0 8px 24px rgba(31, 92, 74, 0.15)'
           }}
         >
@@ -70,14 +71,14 @@ export const ThankYouScreen: React.FC<ThankYouScreenProps> = ({
               fontSize: 'clamp(22px, 6vw, 26px)',
               fontWeight: 800,
               letterSpacing: '-0.02em',
-              color: '#0f2f3d',
+              color: 'var(--sa-navy)',
               marginBottom: '8px'
             }}
           >
-            {lang === 'id' ? `Terima Kasih, ${lead.full_name}!` : `Thank You, ${lead.full_name}!`}
+            {getEventText(settings, lang, 'thankyou_title', { name: lead.full_name })}
           </h1>
           <p style={{ fontSize: '14px', color: '#6b6455', lineHeight: 1.5, maxWidth: '380px', margin: 0 }}>
-            {t.thankYouSubtitle}
+            {getEventText(settings, lang, 'thankyou_desc')}
           </p>
         </div>
 
